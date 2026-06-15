@@ -117,13 +117,30 @@ class PinyinDictionaryTest {
     }
 
     @Test
-    fun `mixed full-pinyin plus trailing initials predicts the word prominently`() {
-        // "xi" full + "w" initial of 望 -> 希望, surfaced at/near the top.
+    fun `mixed full-pinyin plus trailing initials predicts the word as candidate 0`() {
+        // "xi" full + "w" initial of 望 -> 希望, now the leading candidate.
         val xiw = dict.decodeCandidates("xiw")
         assertTrue("expected 希望 in $xiw", xiw.contains("希望"))
-        assertTrue("希望 should be near the top of $xiw", xiw.take(2).contains("希望"))
-        // "jue" full + "d" initial of 得 -> 覺得.
-        assertTrue(dict.decodeCandidates("jued").contains("覺得"))
+        assertEquals("希望 should be candidate 0 of $xiw", "希望", xiw.first())
+        // The literal whole-buffer decode is still kept available further down the list.
+        assertTrue("literal 西w should remain in $xiw", xiw.contains("西w"))
+        // "jue" full + "d" initial -> a real word (覺得/決定), not the literal "覺d".
+        val jued = dict.decodeCandidates("jued")
+        assertTrue("expected 覺得 in $jued", jued.contains("覺得"))
+        assertTrue(
+            "candidate 0 of $jued should be a real word, not literal latin",
+            jued.first().none { it in 'a'..'z' } && jued.first().length >= 2,
+        )
+    }
+
+    @Test
+    fun `臺 and 台 words convert and both single chars appear under tai`() {
+        assertEquals("臺語", dict.decode("taiyu"))
+        assertEquals("臺灣", dict.decode("taiwan"))
+        assertTrue("台灣 should be present for taiwan", dict.decodeCandidates("taiwan").contains("台灣"))
+        val tai = dict.candidates("tai")
+        assertTrue("台 missing from tai candidates: ${tai.take(8)}", tai.contains("台"))
+        assertTrue("臺 missing from tai candidates: ${tai.take(8)}", tai.contains("臺"))
     }
 
     @Test

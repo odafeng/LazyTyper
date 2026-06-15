@@ -14,6 +14,13 @@ bong	嘣	60
 xihuan	喜歡	60000
 zhongguoren	中國人	40000
 nihao	你好	90000
+# --- 臺/台 readings: both are valid Traditional forms; output stays Traditional. ---
+taiwan	臺灣	90000
+taiwan	台灣	88000
+taiyu	臺語	60000
+taiyu	台語	58000
+tai	臺	16964
+tai	台	14000
 # --- polyphone single-char readings (mozillazg/pinyin-data, Traditional via OpenCC s2t) ---
 a	呵	60
 ai	乃	817

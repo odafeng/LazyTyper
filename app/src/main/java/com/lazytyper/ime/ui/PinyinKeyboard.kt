@@ -158,27 +158,30 @@ private fun FunctionRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.2f))
+        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.1f))
         Button(
             onClick = onSpace,
-            modifier = Modifier.weight(3f).height(48.dp),
+            modifier = Modifier.weight(2.5f).height(48.dp),
+            contentPadding = PaddingValues(0.dp),
         ) {
-            Text(text = "空格／選字", fontSize = 15.sp)
+            Text(text = "空格／選字", fontSize = 14.sp)
         }
-        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1.2f))
+        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1.1f))
+        PunctuationKey(primary = "、", secondary = ".", onPunctuation = onPunctuation, modifier = Modifier.weight(1.1f))
         LongPressKey(
             onClick = onBackspace,
             onLongClick = onBackspaceLong,
             filled = true,
-            modifier = Modifier.weight(1.3f),
+            modifier = Modifier.weight(1.2f),
         ) {
             Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
         Button(
             onClick = onEnter,
-            modifier = Modifier.weight(1.6f).height(48.dp),
+            modifier = Modifier.weight(1.4f).height(48.dp),
+            contentPadding = PaddingValues(0.dp),
         ) {
-            Text(text = "換行", fontSize = 15.sp)
+            Text(text = "換行", fontSize = 14.sp)
         }
     }
 }

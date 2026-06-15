@@ -98,8 +98,17 @@ class PinyinDictionary(
      * Sentence-level decode of [buffer]. Returns the best full-sentence string; any
      * trailing letters that cannot extend a valid syllable path are appended verbatim so
      * the user still sees their in-progress input. Returns "" only for an empty buffer.
+     *
+     * This is the committal path, so it always yields the LITERAL whole-buffer decode (the
+     * in-progress fragment "nihaoz"->你好z is preserved) rather than the mixed word-prediction
+     * that [decodeCandidates] surfaces as candidate 0; pickers use [decodeCandidates] for that.
      */
-    fun decode(buffer: String): String = decodeCandidates(buffer, limit = 1).firstOrNull() ?: ""
+    fun decode(buffer: String): String {
+        if (buffer.isEmpty()) return ""
+        val matchedLen = longestSyllablePathLen(buffer)
+        if (matchedLen == 0) return buffer
+        return viterbi(buffer.substring(0, matchedLen)).text + buffer.substring(matchedLen)
+    }
 
     /**
      * Whole-buffer candidates for [buffer], best first and de-duplicated:
@@ -119,6 +128,14 @@ class PinyinDictionary(
         val out = LinkedHashSet<String>()
         val initials = if (buffer.length >= 2) initialsIndex[buffer].orEmpty() else emptyList()
 
+        // Mixed full-pinyin + trailing-initials WORD prediction (P1): when the buffer ends in
+        // an initial-letter remainder (e.g. "xiw"->希望, "jued"->覺得) the user means a word, so
+        // the best-ranked mixed prediction LEADS as candidate 0; the literal whole-buffer decode
+        // ("西w") is still added below and stays selectable further down the bar.
+        if (matchedLen > 0 && tail.isNotEmpty()) {
+            MixedDecoder(buffer.substring(0, matchedLen), tail).predictInto(out, limit)
+        }
+
         // 首字母簡拼: when the buffer does NOT fully decode as pinyin (a latin tail remains)
         // but matches an initials word, that pure-initials intent leads; a fully-decoded
         // buffer keeps its sentence as candidate 0 and offers initials afterwards.
@@ -127,13 +144,10 @@ class PinyinDictionary(
         if (matchedLen > 0) {
             val head = buffer.substring(0, matchedLen)
             val best = viterbi(head)
-            // Candidate 0 stays the literal whole-buffer decode so committing (space / index 0)
-            // never surprises the user and an in-progress fragment ("nihaoz"->你好z) is preserved.
+            // The literal whole-buffer decode: candidate 0 for a fully-decoded buffer, and kept
+            // available below the mixed prediction otherwise so committing it never surprises the
+            // user and an in-progress fragment ("nihaoz"->你好z) is preserved.
             out.add(best.text + tail)
-            // Mixed full-pinyin + trailing-initials WORD prediction (P1): when the buffer ends
-            // in an initial-letter remainder, surface the intended word/phrase (e.g. "xiw"->希望)
-            // right after the literal decode so it sits near the top of the candidate bar.
-            if (tail.isNotEmpty()) MixedDecoder(head, tail).predictInto(out, limit)
             addLeadingAlternatives(head, tail, out, limit)
         }
 
