@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +64,7 @@ private fun SettingsScreen() {
     val appConfig = remember { AppConfig(context) }
     var backendUrl by remember { mutableStateOf(appConfig.backendUrl) }
     var appToken by remember { mutableStateOf(appConfig.appToken) }
+    var autoPolish by remember { mutableStateOf(appConfig.autoPolish) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -113,6 +116,21 @@ private fun SettingsScreen() {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Switch(
+                checked = autoPolish,
+                onCheckedChange = {
+                    autoPolish = it
+                    appConfig.autoPolish = it
+                },
+            )
+            Text(text = stringResource(R.string.settings_auto_polish))
+        }
 
         Button(
             onClick = {

@@ -26,6 +26,17 @@ class AppConfig(context: Context) {
             prefs.edit().putString(KEY_TOKEN, value.trim()).apply()
         }
 
+    /**
+     * Optional Typeless-style auto-polish of voice transcripts. Default FALSE so on-device
+     * dictation stays free — only when this is ON (and the backend is configured) is each
+     * final transcript sent through the AI refiner before being committed.
+     */
+    var autoPolish: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_POLISH, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_AUTO_POLISH, value).apply()
+        }
+
     val isConfigured: Boolean
         get() = backendUrl.isNotEmpty() && appToken.isNotEmpty()
 
@@ -33,5 +44,6 @@ class AppConfig(context: Context) {
         const val PREFS = "lazytyper_ai"
         const val KEY_URL = "backend_url"
         const val KEY_TOKEN = "app_token"
+        const val KEY_AUTO_POLISH = "auto_polish"
     }
 }

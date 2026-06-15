@@ -13,4 +13,5 @@
     <string name="settings_ai_token">APP Token</string>
     <string name="settings_ai_save">儲存 AI 設定</string>
     <string name="settings_ai_saved">已儲存</string>
+    <string name="settings_auto_polish">語音 AI 自動整理（每句呼叫 AI、約 US$0.0003；關閉則免費）</string>
 </resources>

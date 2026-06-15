@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.ExtractedTextRequest
 import android.widget.Toast
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -21,8 +22,11 @@ import com.lazytyper.ime.config.AppConfig
 import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
+import com.lazytyper.ime.voice.AutoPolishDecision
 import com.lazytyper.ime.voice.HttpTextRefiner
 import com.lazytyper.ime.voice.RefineError
+import com.lazytyper.ime.voice.SpeechInput
+import com.lazytyper.ime.voice.VoiceUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +59,29 @@ class LazyTyperService :
     // IME-scoped scope for the network refine action; cancelled in onDestroy.
     private val imeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    // Compose-observable voice session state, updated by SpeechInput's main-thread callbacks.
+    private val voiceState =
+        VoiceUiState(
+            listening = mutableStateOf(false),
+            partial = mutableStateOf(""),
+            status = mutableStateOf("點擊麥克風開始說話"),
+        )
+
+    // On-device SpeechRecognizer controller. Created lazily because it needs a Context and
+    // is only used in VOICE mode; recogniser callbacks run on the main thread.
+    private val speechInput by lazy {
+        SpeechInput(
+            context = this,
+            onPartial = { voiceState.partial.value = it },
+            onFinal = ::onFinalTranscript,
+            onState = { listening, status ->
+                voiceState.listening.value = listening
+                voiceState.status.value = status
+                if (!listening) voiceState.partial.value = ""
+            },
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
         savedStateController.performRestore(null)
@@ -85,6 +112,9 @@ class LazyTyperService :
                         onDeleteLine = ::deleteCurrentLine,
                         onEnter = ::sendEnter,
                         onRefine = ::refineCurrentField,
+                        voiceState = voiceState,
+                        onStartListening = { speechInput.start() },
+                        onStopListening = { speechInput.stop() },
                     )
                 }
             }
@@ -93,6 +123,32 @@ class LazyTyperService :
 
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
+    }
+
+    /**
+     * A FINAL on-device transcript. By default (auto-polish OFF) the raw text is committed
+     * directly — zero cloud cost. When the user has turned auto-polish ON *and* a backend
+     * is configured, the transcript is sent through the AI refiner first and the polished
+     * result is committed instead (removes fillers etc.). On any refine failure we fall
+     * back to committing the raw transcript so dictation never silently drops text.
+     */
+    private fun onFinalTranscript(raw: String) {
+        if (raw.isEmpty()) return
+        if (!AutoPolishDecision.shouldPolish(appConfig.autoPolish, appConfig.isConfigured)) {
+            commit(raw)
+            return
+        }
+        val refiner = HttpTextRefiner(appConfig.backendUrl, appConfig.appToken)
+        imeScope.launch {
+            val text =
+                try {
+                    refiner.refine(raw)
+                } catch (e: RefineError) {
+                    toast(e.message ?: "AI 整理失敗，已輸入原始文字")
+                    raw
+                }
+            commit(text)
+        }
     }
 
     /**
@@ -176,9 +232,12 @@ class LazyTyperService :
     override fun onFinishInput() {
         super.onFinishInput()
         engine.reset()
+        // Stop dictation when the user leaves the field; releases the mic + recogniser.
+        speechInput.stop()
     }
 
     override fun onDestroy() {
+        speechInput.release()
         imeScope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()

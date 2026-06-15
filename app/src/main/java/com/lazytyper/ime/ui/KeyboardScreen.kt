@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.keymap.BopomofoPinyin
+import com.lazytyper.ime.voice.VoiceUiState
 
 /**
  * Root keyboard composable, Typeless-style. A top segmented [ModeBar] switches the active
@@ -32,6 +33,9 @@ fun KeyboardScreen(
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
     onRefine: (onDone: () -> Unit) -> Unit,
+    voiceState: VoiceUiState,
+    onStartListening: () -> Unit,
+    onStopListening: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var mode by remember { mutableStateOf(InputMode.VOICE) }
@@ -59,6 +63,9 @@ fun KeyboardScreen(
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
                         onRefine = onRefine,
+                        voiceState = voiceState,
+                        onStartListening = onStartListening,
+                        onStopListening = onStopListening,
                     )
                     CornerEmojiKey(
                         onEmoji = { overlay = Overlay.EMOJI },
@@ -99,9 +106,18 @@ private fun ModeBody(
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
     onRefine: (onDone: () -> Unit) -> Unit,
+    voiceState: VoiceUiState,
+    onStartListening: () -> Unit,
+    onStopListening: () -> Unit,
 ) {
     when (mode) {
-        InputMode.VOICE -> VoicePanel(onCommit = onCommit, onRefine = onRefine)
+        InputMode.VOICE ->
+            VoicePanel(
+                onRefine = onRefine,
+                voiceState = voiceState,
+                onStartListening = onStartListening,
+                onStopListening = onStopListening,
+            )
         InputMode.EN ->
             EnglishKeyboard(
                 onCommit = onCommit,
