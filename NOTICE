@@ -1,0 +1,23 @@
+LazyTyper — third-party notices
+================================
+
+Pinyin dictionary data
+----------------------
+app/src/main/assets/pinyin_words.txt is derived from libchewing's dictionary
+data (data/tsi.src, tag v0.5.1), with Bopomofo readings converted to toneless
+Hanyu Pinyin keys. The phrase list and word frequencies originate from
+libchewing.
+
+  libchewing — https://github.com/chewing/libchewing
+  Licensed under the GNU Lesser General Public License, version 2.1 (LGPL-2.1).
+
+Because this data is LGPL-2.1, any distribution of LazyTyper that bundles it
+must comply with the LGPL-2.1 (notably: retain this notice, state that the data
+was modified, and make the corresponding source/data available). See the
+libchewing COPYING file for the full license text.
+
+Polyphone single-character readings
+-----------------------------------
+Some single-character pinyin readings in pinyin_words_extra.txt were derived
+from mozillazg/pinyin-data (https://github.com/mozillazg/pinyin-data),
+which is MIT-licensed.
