@@ -18,12 +18,18 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Top bar: an app label on the left and a right-aligned segmented control that switches
- * the active [InputMode] (VOICE | EN | PINYIN), Typeless-style. The current mode segment
- * is highlighted.
+ * the active [InputMode], Typeless-style. The control shows three segments — VOICE, EN
+ * and a single Chinese segment that covers both PINYIN and ZHUYIN.
+ *
+ * The Chinese segment's label is 拼 or 注 depending on which sub-mode is active. Tapping
+ * it when a Chinese mode is ALREADY active flips 拼音 ⇄ 注音 (per the user: "在拼音的拼字
+ * 上面點一下就可以切換"); tapping it from another mode resumes [chineseMode], the last-used
+ * Chinese sub-mode. The current segment is highlighted.
  */
 @Composable
 fun ModeBar(
     current: InputMode,
+    chineseMode: InputMode,
     onSelect: (InputMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -44,21 +50,44 @@ fun ModeBar(
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(2.dp),
         ) {
-            InputMode.entries.forEach { mode ->
-                Segment(mode = mode, selected = mode == current, onClick = { onSelect(mode) })
-            }
+            Segment(
+                label = InputMode.VOICE.label,
+                selected = current == InputMode.VOICE,
+                onClick = { onSelect(InputMode.VOICE) },
+            )
+            Segment(
+                label = InputMode.EN.label,
+                selected = current == InputMode.EN,
+                onClick = { onSelect(InputMode.EN) },
+            )
+            // One segment for both Chinese sub-modes: label reflects the active/last sub-mode;
+            // tapping toggles when already Chinese, otherwise resumes the last Chinese sub-mode.
+            val chineseLabel = (if (current.isChinese) current else chineseMode).label
+            Segment(
+                label = chineseLabel,
+                selected = current.isChinese,
+                onClick = {
+                    onSelect(
+                        when {
+                            current == InputMode.PINYIN -> InputMode.ZHUYIN
+                            current == InputMode.ZHUYIN -> InputMode.PINYIN
+                            else -> chineseMode
+                        },
+                    )
+                },
+            )
         }
     }
 }
 
 @Composable
 private fun Segment(
-    mode: InputMode,
+    label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     Text(
-        text = mode.label,
+        text = label,
         fontSize = 14.sp,
         color =
             if (selected) {

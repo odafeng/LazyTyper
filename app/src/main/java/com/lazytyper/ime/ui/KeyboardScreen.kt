@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.lazytyper.ime.engine.ImeEngine
+import com.lazytyper.ime.keymap.BopomofoPinyin
 
 /**
  * Root keyboard composable, Typeless-style. A top segmented [ModeBar] switches the active
@@ -33,11 +34,20 @@ fun KeyboardScreen(
     modifier: Modifier = Modifier,
 ) {
     var mode by remember { mutableStateOf(InputMode.VOICE) }
+    // The last-used Chinese sub-mode, so the shared Chinese segment resumes it from EN/VOICE.
+    var chineseMode by remember { mutableStateOf(InputMode.PINYIN) }
     var overlay by remember { mutableStateOf(Overlay.NONE) }
 
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column {
-            ModeBar(current = mode, onSelect = { mode = it })
+            ModeBar(
+                current = mode,
+                chineseMode = chineseMode,
+                onSelect = {
+                    mode = it
+                    if (it.isChinese) chineseMode = it
+                },
+            )
             when (overlay) {
                 Overlay.NONE -> {
                     ModeBody(
@@ -99,6 +109,14 @@ private fun ModeBody(
             )
         InputMode.PINYIN ->
             PinyinPanel(
+                engine = engine,
+                onCommit = onCommit,
+                onBackspace = onBackspace,
+                onDeleteLine = onDeleteLine,
+                onEnter = onEnter,
+            )
+        InputMode.ZHUYIN ->
+            ZhuyinPanel(
                 engine = engine,
                 onCommit = onCommit,
                 onBackspace = onBackspace,
@@ -207,6 +225,112 @@ private fun PinyinPanel(
             shiftState = shift,
             onShiftTap = { shift = if (shift == ShiftState.OFF) ShiftState.ONCE else ShiftState.OFF },
             onShiftLong = { shift = if (shift == ShiftState.LOCKED) ShiftState.OFF else ShiftState.LOCKED },
+        )
+    }
+}
+
+/**
+ * 注音 panel mirroring [PinyinPanel] but reusing the SAME pinyin [engine]. It keeps a
+ * Bopomofo buffer; on every symbol tap it converts the WHOLE buffer to toneless pinyin
+ * ([BopomofoPinyin.bufferToPinyin]), resets the engine and re-feeds each pinyin char so
+ * the engine produces candidates exactly as for typed pinyin. The Bopomofo string (not
+ * the pinyin) is shown as the composing text. Space/select commits via the engine and
+ * clears the buffer; backspace drops the last Bopomofo symbol and re-syncs the engine.
+ * Buffers are tiny so reset+refeed per tap is cheap.
+ */
+@Composable
+private fun ZhuyinPanel(
+    engine: ImeEngine,
+    onCommit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onDeleteLine: () -> Unit,
+    onEnter: () -> Unit,
+) {
+    var tick by remember { mutableIntStateOf(0) }
+    var bopomofo by remember { mutableStateOf("") }
+
+    @Suppress("UNUSED_VARIABLE")
+    val recomposeKey = tick
+
+    // Re-feed the engine from the current Bopomofo buffer (reset, then push each pinyin char).
+    fun syncEngine() {
+        engine.reset()
+        BopomofoPinyin.bufferToPinyin(bopomofo).forEach { engine.pushKey(it) }
+    }
+
+    Column {
+        CandidateBar(
+            composing = bopomofo,
+            candidates = engine.candidates,
+            onSelect = { index ->
+                val text = engine.selectCandidate(index)
+                if (text.isNotEmpty()) {
+                    onCommit(text)
+                    bopomofo = ""
+                }
+                tick++
+            },
+        )
+        ZhuyinKeyboard(
+            onSymbol = { symbol ->
+                // Symbols and tone marks both go into the buffer; a tone mark just acts as a
+                // syllable delimiter inside [BopomofoPinyin.bufferToPinyin].
+                bopomofo += symbol
+                syncEngine()
+                tick++
+            },
+            onPunctuation = { mark ->
+                // Commit any in-progress reading first, then the punctuation mark.
+                if (bopomofo.isNotEmpty()) {
+                    val text = engine.selectCandidate(0)
+                    if (text.isNotEmpty()) onCommit(text)
+                    bopomofo = ""
+                    engine.reset()
+                }
+                onCommit(mark)
+                tick++
+            },
+            onSpace = {
+                if (engine.candidates.isNotEmpty()) {
+                    val text = engine.selectCandidate(0)
+                    if (text.isNotEmpty()) onCommit(text)
+                    bopomofo = ""
+                } else {
+                    onCommit(" ")
+                }
+                tick++
+            },
+            onBackspace = {
+                if (bopomofo.isEmpty()) {
+                    onBackspace()
+                } else {
+                    bopomofo = bopomofo.dropLast(1)
+                    syncEngine()
+                }
+                tick++
+            },
+            onBackspaceLong = {
+                // Clear an in-progress Bopomofo buffer, otherwise delete the whole line.
+                if (bopomofo.isEmpty()) {
+                    onDeleteLine()
+                } else {
+                    bopomofo = ""
+                    engine.reset()
+                }
+                tick++
+            },
+            onEnter = {
+                if (bopomofo.isNotEmpty()) {
+                    // Commit the best reading on Enter, then insert nothing extra.
+                    val text = engine.selectCandidate(0)
+                    if (text.isNotEmpty()) onCommit(text)
+                    bopomofo = ""
+                    engine.reset()
+                } else {
+                    onEnter()
+                }
+                tick++
+            },
         )
     }
 }
