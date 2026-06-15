@@ -14,12 +14,14 @@ import androidx.compose.ui.Modifier
 import com.lazytyper.ime.engine.ImeEngine
 
 /**
- * Root keyboard composable. Hosts a persistent [ModeBar] plus the panel for the current
- * [InputMode]. PINYIN drives the conversion loop ([engine] + [CandidateBar]); EMOJI /
- * PUNCTUATION / VOICE are placeholder panels later agents fill in. Default = PINYIN.
+ * Root keyboard composable, Typeless-style. A top segmented [ModeBar] switches the active
+ * [InputMode] (VOICE / EN / PINYIN). The body shows that mode's panel, with a persistent
+ * corner key ([CornerEmojiKey]) that latches open an [Overlay] (tap → emoji, long-press →
+ * punctuation). While an overlay is open it replaces the body and offers a "返回鍵盤"
+ * affordance back to the current mode. Default mode = VOICE.
  *
- * The engine is mutable and external to Compose, so [tick] is bumped after every
- * mutation to force a recomposition that re-reads engine state.
+ * The engine is mutable and external to Compose, so [tick] (in [PinyinPanel]) is bumped
+ * after every mutation to force a recomposition that re-reads engine state.
  */
 @Composable
 fun KeyboardScreen(
@@ -30,36 +32,76 @@ fun KeyboardScreen(
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var mode by remember { mutableStateOf(InputMode.PINYIN) }
+    var mode by remember { mutableStateOf(InputMode.VOICE) }
+    var overlay by remember { mutableStateOf(Overlay.NONE) }
 
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column {
             ModeBar(current = mode, onSelect = { mode = it })
-            when (mode) {
-                InputMode.PINYIN ->
-                    PinyinPanel(
+            when (overlay) {
+                Overlay.NONE -> {
+                    ModeBody(
+                        mode = mode,
                         engine = engine,
                         onCommit = onCommit,
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
+                        onEnter = onEnter,
                     )
-                InputMode.EMOJI ->
+                    CornerEmojiKey(
+                        onEmoji = { overlay = Overlay.EMOJI },
+                        onPunctuation = { overlay = Overlay.PUNCTUATION },
+                    )
+                }
+                Overlay.EMOJI -> {
+                    OverlayHeader(title = "Emoji", onClose = { overlay = Overlay.NONE })
                     EmojiPanel(
                         onCommit = onCommit,
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
                     )
-                InputMode.PUNCTUATION ->
+                }
+                Overlay.PUNCTUATION -> {
+                    OverlayHeader(title = "標點符號", onClose = { overlay = Overlay.NONE })
                     PunctuationPanel(
                         onCommit = onCommit,
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
                     )
-                InputMode.VOICE -> VoicePanel(onCommit = onCommit)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ModeBody(
+    mode: InputMode,
+    engine: ImeEngine,
+    onCommit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onDeleteLine: () -> Unit,
+    onEnter: () -> Unit,
+) {
+    when (mode) {
+        InputMode.VOICE -> VoicePanel(onCommit = onCommit)
+        InputMode.EN ->
+            EnglishKeyboard(
+                onCommit = onCommit,
+                onSpace = { onCommit(" ") },
+                onBackspace = onBackspace,
+                onBackspaceLong = onDeleteLine,
+                onEnter = onEnter,
+            )
+        InputMode.PINYIN ->
+            PinyinPanel(
+                engine = engine,
+                onCommit = onCommit,
+                onBackspace = onBackspace,
+                onDeleteLine = onDeleteLine,
+            )
     }
 }
 

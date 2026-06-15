@@ -1,15 +1,16 @@
 package com.lazytyper.ime.ui
 
 /**
- * The panels the keyboard can show. PINYIN is the typing fallback; EMOJI / PUNCTUATION
- * are the tappable value-add panels; VOICE is the (later-phase) voice-first panel.
+ * The three input modes selectable from the top segmented toggle (Typeless-style):
+ * VOICE (voice-first main screen), EN (direct English QWERTY), PINYIN (Chinese typing).
  *
- * [label] is the glyph shown on the persistent mode bar. Later agents fill in the
- * EMOJI / PUNCTUATION / VOICE panels; this enum is the single switch point they plug into.
+ * Emoji / punctuation are no longer modes — they are overlay panels reached via the
+ * persistent corner key (see [Overlay]).
+ *
+ * [label] is the glyph shown on the segmented toggle.
  */
 enum class InputMode(val label: String) {
-    PINYIN("拼音"),
-    EMOJI("😀"),
-    PUNCTUATION("標點"),
-    VOICE("🎤"),
+    VOICE("🎙"),
+    EN("EN"),
+    PINYIN("拼"),
 }

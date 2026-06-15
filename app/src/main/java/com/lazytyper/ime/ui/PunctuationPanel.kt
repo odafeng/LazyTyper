@@ -27,13 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lazytyper.ime.punctuation.PunctuationCategory
 import com.lazytyper.ime.punctuation.PunctuationData
+import com.lazytyper.ime.punctuation.PunctuationWidth
 
 /**
- * The tappable punctuation panel. A row of [PunctuationCategory] tabs selects which grid
- * of marks is shown (full-width 常用 / 括號, plus 英文 half-width); tapping a mark commits
- * it via [onCommit]. Styling mirrors the [EmojiPanel].
+ * The tappable punctuation panel. A top 半形 / 全形 toggle selects the [PunctuationWidth]
+ * of the grid shown; tapping a mark commits it via [onCommit] and the panel stays open.
+ * Styling mirrors the [EmojiPanel].
  */
 @Composable
 fun PunctuationPanel(
@@ -43,20 +43,20 @@ fun PunctuationPanel(
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var category by remember { mutableStateOf(PunctuationCategory.COMMON) }
-    val glyphs = PunctuationData.glyphsFor(category)
+    var width by remember { mutableStateOf(PunctuationWidth.FULL) }
+    val glyphs = PunctuationData.glyphsFor(width)
 
     Column(modifier = modifier.fillMaxWidth()) {
-        CategoryTabs(current = category, onSelect = { category = it })
+        WidthToggle(current = width, onSelect = { width = it })
         PunctuationGrid(glyphs = glyphs, onTap = onCommit)
         PanelActionRow(onBackspace = onBackspace, onBackspaceLong = onDeleteLine, onEnter = onEnter)
     }
 }
 
 @Composable
-private fun CategoryTabs(
-    current: PunctuationCategory,
-    onSelect: (PunctuationCategory) -> Unit,
+private fun WidthToggle(
+    current: PunctuationWidth,
+    onSelect: (PunctuationWidth) -> Unit,
 ) {
     Row(
         modifier =
@@ -66,7 +66,7 @@ private fun CategoryTabs(
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PunctuationCategory.entries.forEach { entry ->
+        PunctuationWidth.entries.forEach { entry ->
             val selected = entry == current
             Text(
                 text = entry.label,
