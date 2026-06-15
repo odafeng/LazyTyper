@@ -28,6 +28,7 @@ fun LongPressKey(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     filled: Boolean = false,
+    onDoubleClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
@@ -44,7 +45,11 @@ fun LongPressKey(
                             .background(MaterialTheme.colorScheme.surface)
                             .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)
                     },
-                ).combinedClickable(onClick = onClick, onLongClick = onLongClick),
+                ).combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onDoubleClick = onDoubleClick,
+                ),
         contentAlignment = Alignment.Center,
         content = content,
     )

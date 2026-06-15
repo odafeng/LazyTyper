@@ -54,21 +54,23 @@ fun KeyboardScreen(
                     )
                 }
                 Overlay.EMOJI -> {
-                    OverlayHeader(title = "Emoji", onClose = { overlay = Overlay.NONE })
+                    OverlayHeader(title = "Emoji")
                     EmojiPanel(
                         onCommit = onCommit,
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
+                        onClose = { overlay = Overlay.NONE },
                     )
                 }
                 Overlay.PUNCTUATION -> {
-                    OverlayHeader(title = "標點符號", onClose = { overlay = Overlay.NONE })
+                    OverlayHeader(title = "標點符號")
                     PunctuationPanel(
                         onCommit = onCommit,
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
+                        onClose = { overlay = Overlay.NONE },
                     )
                 }
             }

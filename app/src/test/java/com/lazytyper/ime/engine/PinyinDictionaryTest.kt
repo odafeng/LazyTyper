@@ -73,6 +73,50 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `polyphone secondary readings yield the expected Hanzi as a prominent candidate`() {
+        // Each Hanzi must be typeable under ALL of its valid toneless readings, not just one.
+        // Pair = (reading, expected Hanzi); the Hanzi should appear among the top single-char
+        // candidates for that reading (it was previously absent under the secondary reading).
+        val expectations =
+            mapOf(
+                "hang" to "行",
+                "chong" to "重",
+                "chang" to "長",
+                "hai" to "還",
+                "dou" to "都",
+                "le" to "樂",
+                "jiao" to "覺",
+                "dei" to "得",
+                "de" to "地",
+                "zhe" to "著",
+                "yue" to "樂",
+                "jue" to "覺",
+            )
+        for ((reading, hanzi) in expectations) {
+            val candidates = dict.candidates(reading)
+            assertTrue(
+                "candidates for '$reading' should contain '$hanzi' but were ${candidates.take(8)}",
+                candidates.contains(hanzi),
+            )
+            assertTrue(
+                "'$hanzi' should be a prominent candidate for '$reading' but ranked " +
+                    "${candidates.indexOf(hanzi)} in ${candidates.take(8)}",
+                candidates.take(6).contains(hanzi),
+            )
+        }
+    }
+
+    @Test
+    fun `polyphone coverage does not regress existing conversions`() {
+        assertEquals("你好", dict.decode("nihao"))
+        assertEquals("中國", dict.decode("zhongguo"))
+        assertEquals("這誰看得到", dict.decode("zhesheikandedao"))
+        assertEquals("北京", dict.decode("beijing"))
+        assertTrue(dict.decodeCandidates("zg").contains("中國"))
+        assertTrue(dict.decodeCandidates("bj").contains("北京"))
+    }
+
+    @Test
     fun `decode keeps an in-progress trailing fragment verbatim`() {
         // "nihaoz" -> 你好 + leftover "z" still being typed.
         assertEquals("你好z", dict.decode("nihaoz"))

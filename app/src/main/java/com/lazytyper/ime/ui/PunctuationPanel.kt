@@ -41,6 +41,7 @@ fun PunctuationPanel(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var width by remember { mutableStateOf(PunctuationWidth.FULL) }
@@ -49,7 +50,12 @@ fun PunctuationPanel(
     Column(modifier = modifier.fillMaxWidth()) {
         WidthToggle(current = width, onSelect = { width = it })
         PunctuationGrid(glyphs = glyphs, onTap = onCommit)
-        PanelActionRow(onBackspace = onBackspace, onBackspaceLong = onDeleteLine, onEnter = onEnter)
+        PanelActionRow(
+            onBackspace = onBackspace,
+            onBackspaceLong = onDeleteLine,
+            onEnter = onEnter,
+            onClose = onClose,
+        )
     }
 }
 

@@ -103,6 +103,7 @@ private fun ShiftRow(
         LongPressKey(
             onClick = onShiftTap,
             onLongClick = onShiftLong,
+            onDoubleClick = onShiftLong,
             filled = shiftState != ShiftState.OFF,
             modifier = Modifier.weight(1.5f),
         ) {

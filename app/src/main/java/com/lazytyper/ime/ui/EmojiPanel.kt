@@ -45,6 +45,7 @@ fun EmojiPanel(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -68,7 +69,12 @@ fun EmojiPanel(
                 },
             )
         }
-        PanelActionRow(onBackspace = onBackspace, onBackspaceLong = onDeleteLine, onEnter = onEnter)
+        PanelActionRow(
+            onBackspace = onBackspace,
+            onBackspaceLong = onDeleteLine,
+            onEnter = onEnter,
+            onClose = onClose,
+        )
     }
 }
 

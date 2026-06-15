@@ -14,14 +14,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Shared 換行 (newline) + ⌫ (backspace) row so the emoji / punctuation panels can edit
- * text without switching back to the typing keyboard. Long-pressing ⌫ deletes the line.
+ * Shared 換行 (newline) + ⌫ (backspace) + 返回鍵盤 row for the emoji / punctuation panels,
+ * so text can be edited and the panel dismissed without leaving it. Long-pressing ⌫
+ * deletes the line.
  */
 @Composable
 fun PanelActionRow(
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
     onEnter: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -41,6 +43,12 @@ fun PanelActionRow(
             modifier = Modifier.weight(1f),
         ) {
             Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
+        Button(
+            onClick = onClose,
+            modifier = Modifier.weight(2f).height(48.dp),
+        ) {
+            Text(text = "⌨ 返回", fontSize = 14.sp)
         }
     }
 }
