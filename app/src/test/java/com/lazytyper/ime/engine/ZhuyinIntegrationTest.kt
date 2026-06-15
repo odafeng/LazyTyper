@@ -2,7 +2,6 @@ package com.lazytyper.ime.engine
 
 import com.lazytyper.ime.keymap.BopomofoPinyin
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ZhuyinIntegrationTest {
@@ -21,9 +20,19 @@ class ZhuyinIntegrationTest {
         return engine.candidates.first()
     }
 
-    @Test fun nihao() { assertEquals("nihao", BopomofoPinyin.bufferToPinyin("ㄋㄧˇㄏㄠˇ")); assertEquals("你好", topFor("ㄋㄧˇㄏㄠˇ")) }
-    @Test fun taiyu() { assertEquals("taiyu", BopomofoPinyin.bufferToPinyin("ㄊㄞˊㄩˇ")); assertEquals("臺語", topFor("ㄊㄞˊㄩˇ")) }
-    @Test fun zhongguo() { assertEquals("中國", topFor("ㄓㄨㄥㄍㄨㄛˊ")) }
+    @Test fun nihao() {
+        assertEquals("nihao", BopomofoPinyin.bufferToPinyin("ㄋㄧˇㄏㄠˇ"))
+        assertEquals("你好", topFor("ㄋㄧˇㄏㄠˇ"))
+    }
+
+    @Test fun taiyu() {
+        assertEquals("taiyu", BopomofoPinyin.bufferToPinyin("ㄊㄞˊㄩˇ"))
+        assertEquals("臺語", topFor("ㄊㄞˊㄩˇ"))
+    }
+
+    @Test fun zhongguo() {
+        assertEquals("中國", topFor("ㄓㄨㄥㄍㄨㄛˊ"))
+    }
 
     private fun loadAsset(name: String): String =
         requireNotNull(javaClass.classLoader?.getResourceAsStream(name)).bufferedReader().use { it.readText() }
