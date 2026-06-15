@@ -1,11 +1,11 @@
 <resources>
     <string name="app_name">LazyTyper</string>
-    <string name="ime_name">LazyTyper 注音</string>
-    <string name="subtype_zhuyin">注音</string>
+    <string name="ime_name">LazyTyper</string>
+    <string name="subtype_zhuyin">中文</string>
 
     <string name="settings_title">LazyTyper 設定</string>
     <string name="settings_enable">1. 啟用 LazyTyper 輸入法</string>
     <string name="settings_switch">2. 切換到 LazyTyper</string>
     <string name="settings_mic">3. 授予麥克風權限（語音輸入）</string>
-    <string name="settings_engine_status">注音引擎狀態</string>
+    <string name="settings_engine_status">輸入引擎狀態</string>
 </resources>
