@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ fun PinyinKeyboard(
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
+    onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -47,6 +49,7 @@ fun PinyinKeyboard(
             onSpace = onSpace,
             onBackspace = onBackspace,
             onBackspaceLong = onBackspaceLong,
+            onEnter = onEnter,
         )
     }
 }
@@ -65,6 +68,11 @@ private fun KeyRow(
                 onClick = { onKey(letter) },
                 modifier = Modifier.weight(1f).height(44.dp),
                 contentPadding = PaddingValues(0.dp),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
             ) {
                 Text(text = letter.toString(), fontSize = 18.sp)
             }
@@ -78,26 +86,33 @@ private fun FunctionRow(
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
+    onEnter: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1f))
+        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.2f))
         Button(
             onClick = onSpace,
-            modifier = Modifier.weight(4f).height(48.dp),
+            modifier = Modifier.weight(3f).height(48.dp),
         ) {
-            Text(text = "空格／選字", fontSize = 16.sp)
+            Text(text = "空格／選字", fontSize = 15.sp)
         }
-        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1f))
+        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1.2f))
         LongPressKey(
             onClick = onBackspace,
             onLongClick = onBackspaceLong,
             filled = true,
-            modifier = Modifier.weight(1.5f),
+            modifier = Modifier.weight(1.3f),
         ) {
             Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
+        Button(
+            onClick = onEnter,
+            modifier = Modifier.weight(1.6f).height(48.dp),
+        ) {
+            Text(text = "換行", fontSize = 15.sp)
         }
     }
 }

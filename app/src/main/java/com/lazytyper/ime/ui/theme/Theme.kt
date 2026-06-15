@@ -6,12 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 // Typeless-style dark, neutral palette — deliberately no purple/accent hue.
-private val PanelBackground = Color(0xFF1F1F22) // keyboard root background
-private val KeySurface = Color(0xFF2C2C2E) // letter keys / unselected chips
-private val KeyFilled = Color(0xFF3A3A3C) // filled keys (space / 換行 / ⌫)
-private val OnDark = Color(0xFFECECEC) // primary text / glyphs
-private val Muted = Color(0xFF9A9A9E) // secondary text / hints
-private val Outline = Color(0xFF48484A) // key borders
+private val PanelBackground = Color(0xFF141416) // keyboard root background (deep)
+private val KeySurface = Color(0xFF2B2B30) // letter keys / unselected chips (visible vs bg)
+private val KeyFilled = Color(0xFF3C3C42) // filled keys (space / 換行 / ⌫)
+private val OnDark = Color(0xFFF3F3F4) // primary text / glyphs (high contrast)
+private val Muted = Color(0xFF9B9BA1) // secondary text / hints
+private val Outline = Color(0xFF4A4A50) // key borders
 
 private val LazyTyperColors =
     darkColorScheme(

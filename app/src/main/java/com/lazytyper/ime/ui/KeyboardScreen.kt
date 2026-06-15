@@ -101,6 +101,7 @@ private fun ModeBody(
                 onCommit = onCommit,
                 onBackspace = onBackspace,
                 onDeleteLine = onDeleteLine,
+                onEnter = onEnter,
             )
     }
 }
@@ -111,6 +112,7 @@ private fun PinyinPanel(
     onCommit: (String) -> Unit,
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
+    onEnter: () -> Unit,
 ) {
     var tick by remember { mutableIntStateOf(0) }
 
@@ -178,6 +180,7 @@ private fun PinyinPanel(
                 }
                 tick++
             },
+            onEnter = onEnter,
         )
     }
 }
