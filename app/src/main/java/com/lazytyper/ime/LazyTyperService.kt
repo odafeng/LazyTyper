@@ -1,6 +1,7 @@
 package com.lazytyper.ime
 
 import android.inputmethodservice.InputMethodService
+import android.view.KeyEvent
 import android.view.View
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -65,6 +66,7 @@ class LazyTyperService :
                     engine = engine,
                     onCommit = ::commit,
                     onBackspace = ::deleteBeforeCursor,
+                    onEnter = ::sendEnter,
                 )
             }
         }
@@ -76,6 +78,13 @@ class LazyTyperService :
 
     private fun deleteBeforeCursor() {
         currentInputConnection?.deleteSurroundingText(1, 0)
+    }
+
+    // Send a real Enter key so the target field decides newline vs. submit action.
+    private fun sendEnter() {
+        val ic = currentInputConnection ?: return
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     override fun onFinishInput() {

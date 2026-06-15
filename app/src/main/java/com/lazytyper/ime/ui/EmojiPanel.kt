@@ -42,6 +42,8 @@ import com.lazytyper.ime.emoji.EmojiRecentsStore
 @Composable
 fun EmojiPanel(
     onCommit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -65,6 +67,7 @@ fun EmojiPanel(
                 },
             )
         }
+        PanelActionRow(onBackspace = onBackspace, onEnter = onEnter)
     }
 }
 

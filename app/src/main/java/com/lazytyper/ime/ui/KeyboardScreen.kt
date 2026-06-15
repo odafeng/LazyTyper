@@ -26,6 +26,7 @@ fun KeyboardScreen(
     engine: ImeEngine,
     onCommit: (String) -> Unit,
     onBackspace: () -> Unit,
+    onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var mode by remember { mutableStateOf(InputMode.PINYIN) }
@@ -35,8 +36,10 @@ fun KeyboardScreen(
             ModeBar(current = mode, onSelect = { mode = it })
             when (mode) {
                 InputMode.PINYIN -> PinyinPanel(engine = engine, onCommit = onCommit, onBackspace = onBackspace)
-                InputMode.EMOJI -> EmojiPanel(onCommit = onCommit)
-                InputMode.PUNCTUATION -> PunctuationPanel(onCommit = onCommit)
+                InputMode.EMOJI ->
+                    EmojiPanel(onCommit = onCommit, onBackspace = onBackspace, onEnter = onEnter)
+                InputMode.PUNCTUATION ->
+                    PunctuationPanel(onCommit = onCommit, onBackspace = onBackspace, onEnter = onEnter)
                 InputMode.VOICE -> VoicePanel(onCommit = onCommit)
             }
         }

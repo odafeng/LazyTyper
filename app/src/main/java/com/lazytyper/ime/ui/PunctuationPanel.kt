@@ -38,6 +38,8 @@ import com.lazytyper.ime.punctuation.PunctuationData
 @Composable
 fun PunctuationPanel(
     onCommit: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var category by remember { mutableStateOf(PunctuationCategory.COMMON) }
@@ -46,6 +48,7 @@ fun PunctuationPanel(
     Column(modifier = modifier.fillMaxWidth()) {
         CategoryTabs(current = category, onSelect = { category = it })
         PunctuationGrid(glyphs = glyphs, onTap = onCommit)
+        PanelActionRow(onBackspace = onBackspace, onEnter = onEnter)
     }
 }
 
