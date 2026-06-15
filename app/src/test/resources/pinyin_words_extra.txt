@@ -1,0 +1,16 @@
+shei	誰	120000
+dei	得	30000
+fo	佛	8000
+lo	囉	3000
+dia	嗲	500
+nia	妮	300
+nun	黁	50
+din	叮	400
+cei	撍	30
+kei	剋	200
+tei	忒	120
+zhei	這	40000
+bong	嘣	60
+xihuan	喜歡	60000
+zhongguoren	中國人	40000
+nihao	你好	90000

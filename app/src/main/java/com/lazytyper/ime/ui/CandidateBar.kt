@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,13 +28,17 @@ fun CandidateBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxWidth().height(44.dp)) {
+    Surface(
+        modifier = modifier.fillMaxWidth().height(44.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             if (composing.isNotEmpty()) {
                 Text(
                     text = composing,
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
@@ -43,7 +48,12 @@ fun CandidateBar(
             ) {
                 itemsIndexed(candidates) { index, candidate ->
                     TextButton(onClick = { onSelect(index) }) {
-                        Text(text = candidate, fontSize = 20.sp)
+                        Text(
+                            text = candidate,
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
+                        )
                     }
                 }
             }

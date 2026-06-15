@@ -19,6 +19,7 @@ object EngineFactory {
     private const val TAG = "EngineFactory"
     private const val SYLLABLES_ASSET = "pinyin_syllables.txt"
     private const val WORDS_ASSET = "pinyin_words.txt"
+    private const val WORDS_EXTRA_ASSET = "pinyin_words_extra.txt"
 
     fun create(context: Context): ImeEngine {
         val dataDir = chewingDataDir(context)
@@ -30,7 +31,11 @@ object EngineFactory {
         try {
             val syllables = context.assets.open(SYLLABLES_ASSET).bufferedReader().use { it.readText() }
             val words = context.assets.open(WORDS_ASSET).bufferedReader().use { it.readText() }
-            PinyinEngine(PinyinDictionary.fromAssets(syllables, words))
+            val extra =
+                runCatching {
+                    context.assets.open(WORDS_EXTRA_ASSET).bufferedReader().use { it.readText() }
+                }.getOrDefault("")
+            PinyinEngine(PinyinDictionary.fromAssets(syllables, words, extra))
         } catch (e: java.io.IOException) {
             Log.w(TAG, "pinyin dictionary assets missing; falling back to stub", e)
             null

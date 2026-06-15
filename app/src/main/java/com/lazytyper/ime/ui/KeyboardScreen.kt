@@ -115,6 +115,7 @@ private fun PinyinPanel(
     onEnter: () -> Unit,
 ) {
     var tick by remember { mutableIntStateOf(0) }
+    var shift by remember { mutableStateOf(ShiftState.OFF) }
 
     // Reading [tick] here registers a snapshot dependency, so bumping it after an
     // engine mutation forces this composable to re-read engine.composing/candidates.
@@ -133,7 +134,17 @@ private fun PinyinPanel(
         )
         PinyinKeyboard(
             onKey = { ascii ->
-                engine.pushKey(ascii)
+                if (ascii in 'A'..'Z') {
+                    // Uppercase = inline English: commit any pending pinyin, then the letter.
+                    if (engine.composing.isNotEmpty()) {
+                        val text = engine.selectCandidate(0)
+                        if (text.isNotEmpty()) onCommit(text)
+                    }
+                    onCommit(ascii.toString())
+                    if (shift == ShiftState.ONCE) shift = ShiftState.OFF
+                } else {
+                    engine.pushKey(ascii)
+                }
                 tick++
             },
             onDigit = { digit ->
@@ -180,7 +191,20 @@ private fun PinyinPanel(
                 }
                 tick++
             },
-            onEnter = onEnter,
+            onEnter = {
+                // With pending latin (typed English, no Hanzi chosen), Enter outputs
+                // the raw latin directly; otherwise it inserts a real newline.
+                if (engine.composing.isNotEmpty()) {
+                    onCommit(engine.composing)
+                    engine.reset()
+                } else {
+                    onEnter()
+                }
+                tick++
+            },
+            shiftState = shift,
+            onShiftTap = { shift = if (shift == ShiftState.OFF) ShiftState.ONCE else ShiftState.OFF },
+            onShiftLong = { shift = if (shift == ShiftState.LOCKED) ShiftState.OFF else ShiftState.LOCKED },
         )
     }
 }

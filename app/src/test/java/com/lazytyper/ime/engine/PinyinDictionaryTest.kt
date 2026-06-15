@@ -6,7 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PinyinDictionaryTest {
-    private val dict = PinyinDictionary.fromAssets(loadAsset("pinyin_syllables.txt"), loadAsset("pinyin_words.txt"))
+    private val dict =
+        PinyinDictionary.fromAssets(
+            loadAsset("pinyin_syllables.txt"),
+            loadAsset("pinyin_words.txt"),
+            loadAsset("pinyin_words_extra.txt"),
+        )
 
     @Test
     fun `known syllables resolve, unknown ones do not`() {
@@ -48,6 +53,23 @@ class PinyinDictionaryTest {
         assertEquals("中國", dict.decode("zhongguo"))
         assertEquals("我愛你", dict.decode("woaini"))
         assertEquals("今天天氣很好", dict.decode("jintiantianqihenhao"))
+    }
+
+    @Test
+    fun `DP decode handles syllables that lack a base word entry without leaking latin`() {
+        // "shei" is a valid syllable supplied only via the extra asset; the whole buffer
+        // must still decode (regression: greedy + Viterbi dumped raw latin here).
+        assertEquals("這誰看得到", dict.decode("zhesheikandedao"))
+        assertEquals("我們是中國人", dict.decode("womenshizhongguoren"))
+        assertEquals("北京", dict.decode("beijing"))
+        assertEquals("喜歡", dict.decode("xihuan"))
+    }
+
+    @Test
+    fun `initials abbreviated pinyin yields the intended word`() {
+        assertTrue(dict.decodeCandidates("zg").contains("中國"))
+        assertTrue(dict.decodeCandidates("bj").contains("北京"))
+        assertTrue(dict.decodeCandidates("zgr").contains("中國人"))
     }
 
     @Test

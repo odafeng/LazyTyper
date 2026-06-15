@@ -11,6 +11,11 @@ complexity:
   LongMethod:
     # Compose UI functions are declarative and routinely exceed the line threshold.
     ignoreAnnotated: ['Composable']
+  CyclomaticComplexMethod:
+    # Compose event handlers hold several small branchy lambdas inline.
+    ignoreAnnotated: ['Composable']
+  CognitiveComplexMethod:
+    ignoreAnnotated: ['Composable']
   TooManyFunctions:
     # JNI bridge classes naturally hold many small `external` declarations.
     thresholdInClasses: 15

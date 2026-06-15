@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,12 +21,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lazytyper.ime.keymap.PinyinKeymap
 
-/**
- * The QWERTY letter grid plus a function row (space / backspace). Each letter key
- * reports its ASCII code via [onKey]; the engine builds the pinyin buffer from it.
- */
 private val DIGITS = "1234567890".toList()
 
+/**
+ * The QWERTY letter grid plus a function row. Lowercase letters feed the pinyin
+ * engine via [onKey]; when [shiftState] is not OFF the keys report UPPERCASE letters
+ * (committed directly as English by the caller). [onShiftTap] toggles one-shot shift,
+ * [onShiftLong] toggles caps-lock.
+ */
 @Composable
 fun PinyinKeyboard(
     onKey: (Char) -> Unit,
@@ -34,16 +38,29 @@ fun PinyinKeyboard(
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
     onEnter: () -> Unit,
+    shiftState: ShiftState,
+    onShiftTap: () -> Unit,
+    onShiftLong: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val upper = shiftState != ShiftState.OFF
+    val letterRows = PinyinKeymap.rows
     Column(
         modifier = modifier.fillMaxWidth().padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        KeyRow(row = DIGITS, onKey = onDigit)
-        PinyinKeymap.rows.forEach { row ->
-            KeyRow(row = row, onKey = onKey)
+        KeyRow(row = DIGITS, onKey = onDigit, uppercase = false)
+        letterRows.dropLast(1).forEach { row ->
+            KeyRow(row = row, onKey = onKey, uppercase = upper)
         }
+        ShiftRow(
+            shiftState = shiftState,
+            onShiftTap = onShiftTap,
+            onShiftLong = onShiftLong,
+            row = letterRows.last(),
+            onKey = onKey,
+            uppercase = upper,
+        )
         FunctionRow(
             onPunctuation = onPunctuation,
             onSpace = onSpace,
@@ -58,25 +75,73 @@ fun PinyinKeyboard(
 private fun KeyRow(
     row: List<Char>,
     onKey: (Char) -> Unit,
+    uppercase: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         row.forEach { letter ->
-            OutlinedButton(
-                onClick = { onKey(letter) },
-                modifier = Modifier.weight(1f).height(44.dp),
-                contentPadding = PaddingValues(0.dp),
-                colors =
-                    ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-            ) {
-                Text(text = letter.toString(), fontSize = 18.sp)
-            }
+            LetterKey(letter = letter, uppercase = uppercase, onKey = onKey)
         }
+    }
+}
+
+@Composable
+private fun ShiftRow(
+    shiftState: ShiftState,
+    onShiftTap: () -> Unit,
+    onShiftLong: () -> Unit,
+    row: List<Char>,
+    onKey: (Char) -> Unit,
+    uppercase: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LongPressKey(
+            onClick = onShiftTap,
+            onLongClick = onShiftLong,
+            filled = shiftState != ShiftState.OFF,
+            modifier = Modifier.weight(1.5f),
+        ) {
+            Text(
+                text = if (shiftState == ShiftState.LOCKED) "⇪" else "⇧",
+                fontSize = 18.sp,
+                color =
+                    if (shiftState != ShiftState.OFF) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+            )
+        }
+        row.forEach { letter ->
+            LetterKey(letter = letter, uppercase = uppercase, onKey = onKey)
+        }
+        Spacer(Modifier.weight(1.5f))
+    }
+}
+
+@Composable
+private fun RowScope.LetterKey(
+    letter: Char,
+    uppercase: Boolean,
+    onKey: (Char) -> Unit,
+) {
+    val ch = if (uppercase) letter.uppercaseChar() else letter
+    OutlinedButton(
+        onClick = { onKey(ch) },
+        modifier = Modifier.weight(1f).height(44.dp),
+        contentPadding = PaddingValues(0.dp),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+    ) {
+        Text(text = ch.toString(), fontSize = 18.sp)
     }
 }
 
