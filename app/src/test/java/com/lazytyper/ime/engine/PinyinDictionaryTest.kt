@@ -117,6 +117,55 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `mixed full-pinyin plus trailing initials predicts the word prominently`() {
+        // "xi" full + "w" initial of 望 -> 希望, surfaced at/near the top.
+        val xiw = dict.decodeCandidates("xiw")
+        assertTrue("expected 希望 in $xiw", xiw.contains("希望"))
+        assertTrue("希望 should be near the top of $xiw", xiw.take(2).contains("希望"))
+        // "jue" full + "d" initial of 得 -> 覺得.
+        assertTrue(dict.decodeCandidates("jued").contains("覺得"))
+    }
+
+    @Test
+    fun `mixed prediction chains multiple trailing initials`() {
+        // shuo + w + s + m -> a sensible 4-char result; 說我什麼 must be reachable (best-effort).
+        val cands = dict.decodeCandidates("shuowsm")
+        assertTrue("expected 說我什麼 in $cands", cands.contains("說我什麼"))
+        // Every mixed candidate is fully converted (no raw-latin leakage in the 4-char results).
+        assertTrue(cands.any { it.length == 4 && it.none { c -> c in 'a'..'z' } })
+    }
+
+    @Test
+    fun `single syllable returns many homophones beyond the top few`() {
+        val shi = dict.candidates("shi")
+        assertTrue("expected a long homophone list, got ${shi.size}", shi.size >= 12)
+        for (h in listOf("是", "時", "十", "使", "事", "市", "式", "師", "實")) {
+            assertTrue("'$h' missing from shi candidates", shi.contains(h))
+        }
+        // The whole-buffer candidate list must also surface them (reachable in the scroller).
+        val whole = dict.decodeCandidates("shi")
+        assertTrue("decodeCandidates(shi) too short: ${whole.size}", whole.size >= 12)
+        assertEquals("是", whole.first())
+    }
+
+    @Test
+    fun `ei offers 欸`() {
+        assertTrue(dict.candidates("ei").contains("欸"))
+        assertTrue(dict.decodeCandidates("ei").contains("欸"))
+    }
+
+    @Test
+    fun `mixed prediction does not regress whole-buffer decodes`() {
+        assertEquals("你好", dict.decode("nihao"))
+        assertEquals("中國", dict.decode("zhongguo"))
+        assertEquals("這誰看得到", dict.decode("zhesheikandedao"))
+        assertEquals("北京", dict.decode("beijing"))
+        assertEquals("行", dict.candidates("hang").first())
+        assertTrue(dict.decodeCandidates("zg").contains("中國"))
+        assertTrue(dict.decodeCandidates("bj").contains("北京"))
+    }
+
+    @Test
     fun `decode keeps an in-progress trailing fragment verbatim`() {
         // "nihaoz" -> 你好 + leftover "z" still being typed.
         assertEquals("你好z", dict.decode("nihaoz"))

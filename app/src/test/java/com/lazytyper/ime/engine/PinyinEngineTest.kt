@@ -63,6 +63,26 @@ class PinyinEngineTest {
         assertTrue(candidatesOf("zgr").contains("中國人"))
     }
 
+    @Test
+    fun `P1 mixed full-pinyin plus trailing initials predicts the word`() {
+        assertTrue(candidatesOf("xiw").take(2).contains("希望"))
+        assertTrue(candidatesOf("jued").contains("覺得"))
+        assertTrue(candidatesOf("shuowsm").contains("說我什麼"))
+    }
+
+    @Test
+    fun `P2 a single syllable surfaces many reachable homophones`() {
+        val shi = candidatesOf("shi")
+        assertTrue("only ${shi.size} candidates for shi", shi.size >= 12)
+        assertTrue(shi.contains("實"))
+        assertTrue(shi.contains("師") || shi.contains("式"))
+    }
+
+    @Test
+    fun `P3 ei offers 欸`() {
+        assertTrue(candidatesOf("ei").contains("欸"))
+    }
+
     private fun decodeTop(text: String): String {
         val engine = newEngine()
         type(engine, text)

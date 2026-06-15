@@ -34,6 +34,39 @@ class PinyinDictionary(
      */
     private val initialsIndex: Map<String, List<Entry>> = buildInitialsIndex()
 
+    /**
+     * Multi-syllable words bucketed by (syllableCount, firstSyllableInitial) for the
+     * mixed full-pinyin + trailing-initials matcher. Each value pairs the word's syllable
+     * list with its best entry; buckets are pre-sorted by descending frequency. zh/ch/sh
+     * collapse to z/c/s in the bucket key since the initial is the syllable's first char.
+     */
+    private val wordsBySyllables: Map<Long, List<Pair<List<String>, Entry>>> =
+        buildMap<Long, MutableList<Pair<List<String>, Entry>>> {
+            for ((key, entries) in words) {
+                val path = decodeSyllablePath(key)
+                if (path.size < 2 || path.last() != key.length) continue
+                val syllables = ArrayList<String>(path.size)
+                var i = 0
+                for (end in path) {
+                    syllables.add(key.substring(i, end))
+                    i = end
+                }
+                getOrPut(bucketKey(syllables.size, syllables.first()[0])) { mutableListOf() }
+                    .add(syllables to entries.first())
+            }
+            values.forEach { it.sortByDescending { pair -> pair.second.freq } }
+        }
+
+    /** Best single Hanzi for each initial letter (highest-frequency reading starting with it). */
+    private val bestByInitial: Map<Char, Entry> =
+        buildMap {
+            for (syllable in syllables) {
+                val entry = words[syllable]?.firstOrNull() ?: continue
+                val current = this[syllable[0]]
+                if (current == null || entry.freq > current.freq) this[syllable[0]] = entry
+            }
+        }
+
     /** True when [syllable] is a known toneless pinyin reading. */
     fun isSyllable(syllable: String): Boolean = syllables.contains(syllable)
 
@@ -94,7 +127,13 @@ class PinyinDictionary(
         if (matchedLen > 0) {
             val head = buffer.substring(0, matchedLen)
             val best = viterbi(head)
+            // Candidate 0 stays the literal whole-buffer decode so committing (space / index 0)
+            // never surprises the user and an in-progress fragment ("nihaoz"->你好z) is preserved.
             out.add(best.text + tail)
+            // Mixed full-pinyin + trailing-initials WORD prediction (P1): when the buffer ends
+            // in an initial-letter remainder, surface the intended word/phrase (e.g. "xiw"->希望)
+            // right after the literal decode so it sits near the top of the candidate bar.
+            if (tail.isNotEmpty()) MixedDecoder(head, tail).predictInto(out, limit)
             addLeadingAlternatives(head, tail, out, limit)
         }
 
@@ -105,6 +144,140 @@ class PinyinDictionary(
 
         if (out.isEmpty()) out.add(buffer)
         return out.toList().take(limit)
+    }
+
+    /** A buffer token: a full pinyin syllable, or a single trailing-initial letter. */
+    private data class Token(val text: String, val isFull: Boolean)
+
+    /**
+     * Mixed full-pinyin + trailing-initials predictor. The buffer is viewed as a token
+     * sequence: the full-syllable-coverable [head] becomes one token per syllable and each
+     * leftover [tail] char becomes a single initial-letter token. A top-K beam DP over the
+     * tokens collapses any contiguous run that matches a known multi-syllable WORD (position
+     * by position: a full token equals the syllable; an initial token equals the syllable's
+     * first letter) and otherwise emits the best single Hanzi per token. Fully-converted
+     * results (no raw latin) are surfaced ranked by score, so "xiw"->希望, "jued"->{決定,覺得},
+     * "shuowsm"->{...,說我什麼}. Bundled like [Dp] so its helpers stay off the public surface;
+     * up to [MIXED_BEAM] partial paths per position let different readings co-exist.
+     */
+    private inner class MixedDecoder(head: String, tail: String) {
+        private val tokens: List<Token> = buildTokens(head, tail).orEmpty()
+        private val n = tokens.size
+        private val beams = arrayOfNulls<MutableList<MixedPath>>(n + 1)
+
+        /** Partial path: text so far and its accumulated log-prob score. */
+        private inner class MixedPath(val text: String, val score: Double)
+
+        /** One token per head syllable plus one initial-letter token per tail char, or null. */
+        private fun buildTokens(
+            head: String,
+            tail: String,
+        ): List<Token>? {
+            val built = ArrayList<Token>()
+            val path = decodeSyllablePath(head)
+            if (head.isNotEmpty() && (path.isEmpty() || path.last() != head.length)) return null
+            var i = 0
+            for (end in path) {
+                built.add(Token(head.substring(i, end), isFull = true))
+                i = end
+            }
+            for (c in tail) {
+                if (c !in 'a'..'z') return null
+                built.add(Token(c.toString(), isFull = false))
+            }
+            return built.takeIf { it.isNotEmpty() }
+        }
+
+        /** Decode and append fully-converted mixed predictions to [out], best-ranked first. */
+        fun predictInto(
+            out: LinkedHashSet<String>,
+            limit: Int,
+        ) {
+            for (text in decode()) {
+                if (text.isNotEmpty() && text.none { it in 'a'..'z' }) out.add(text)
+                if (out.size >= limit) return
+            }
+        }
+
+        private fun decode(): List<String> {
+            if (n == 0) return emptyList()
+            beams[0] = mutableListOf(MixedPath("", 0.0))
+            for (i in 0 until n) {
+                val here = prune(beams[i] ?: continue)
+                singleToken(tokens[i])?.let { (hanzi, freq) ->
+                    extend(here, i, 1, hanzi, ln(freq.toDouble()) - logTotal)
+                }
+                val maxSpan = minOf(MAX_WORD_SYLLABLES, n - i)
+                for (span in 2..maxSpan) {
+                    for (entry in wordMatchesAll(i, i + span)) {
+                        extend(here, i, span, entry.hanzi, ln(entry.freq.toDouble()) - logTotal + WORD_BONUS)
+                    }
+                }
+            }
+            val end = beams[n] ?: return emptyList()
+            return end.sortedByDescending { it.score }.map { it.text }.distinct()
+        }
+
+        private fun prune(beam: MutableList<MixedPath>): MutableList<MixedPath> {
+            if (beam.size > MIXED_BEAM) {
+                beam.sortByDescending { it.score }
+                beam.subList(MIXED_BEAM, beam.size).clear()
+            }
+            return beam
+        }
+
+        private fun extend(
+            here: List<MixedPath>,
+            i: Int,
+            span: Int,
+            hanzi: String,
+            delta: Double,
+        ) {
+            val target = beams[i + span] ?: mutableListOf<MixedPath>().also { beams[i + span] = it }
+            for (path in here) target.add(MixedPath(path.text + hanzi, path.score + delta))
+        }
+
+        /** Best single Hanzi (+freq) for one token: full key lookup, else best by initial. */
+        private fun singleToken(token: Token): Pair<String, Long>? =
+            if (token.isFull) {
+                words[token.text]?.firstOrNull()?.let { it.hanzi to it.freq }
+            } else {
+                bestByInitial[token.text[0]]?.let { it.hanzi to it.freq }
+            }
+
+        /**
+         * Word entries whose syllables match the tokens over [i,j), ranked by frequency, capped
+         * at [MIXED_WORDS_PER_SPAN]. A full token must equal the syllable; an initial token must
+         * equal the syllable's first letter.
+         */
+        private fun wordMatchesAll(
+            i: Int,
+            j: Int,
+        ): List<Entry> {
+            val span = j - i
+            val bucket = wordsBySyllables[bucketKey(span, tokens[i].text[0])] ?: return emptyList()
+            val out = ArrayList<Entry>()
+            for ((syllables, entry) in bucket) {
+                if (matches(syllables, i, span)) {
+                    out.add(entry)
+                    if (out.size >= MIXED_WORDS_PER_SPAN) break
+                }
+            }
+            return out
+        }
+
+        private fun matches(
+            syllables: List<String>,
+            i: Int,
+            span: Int,
+        ): Boolean {
+            for (k in 0 until span) {
+                val token = tokens[i + k]
+                val syl = syllables[k]
+                if (if (token.isFull) syl != token.text else syl[0] != token.text[0]) return false
+            }
+            return true
+        }
     }
 
     private fun addLeadingAlternatives(
@@ -337,8 +510,16 @@ class PinyinDictionary(
     companion object {
         private const val MAX_SYLLABLE_LEN = 6 // longest pinyin syllables: zhuang, chuang...
         private const val MAX_WORD_SYLLABLES = 4 // dictionary caps words at 4 syllables
-        private const val MAX_ALTERNATIVES = 8
+
+        /**
+         * Generous whole-buffer candidate cap so homophones beyond the top few stay reachable
+         * in the horizontally-scrolling candidate bar (P2). A single syllable can have dozens
+         * of Hanzi readings; the UI scrolls so a long ranked list is selectable.
+         */
+        private const val MAX_ALTERNATIVES = 60
         private const val WORD_BONUS = 2.0 // log-prob nudge favouring real multi-syllable words
+        private const val MIXED_BEAM = 12 // top-K partial paths kept per position in mixedDecode
+        private const val MIXED_WORDS_PER_SPAN = 8 // word matches considered per token span
 
         /**
          * Builds a dictionary from the raw asset texts. Pure string parsing, no JSON
@@ -376,3 +557,9 @@ class PinyinDictionary(
         }
     }
 }
+
+/** Packs (syllableCount, firstInitial) into a stable bucket key for the mixed-prediction index. */
+private fun bucketKey(
+    count: Int,
+    firstInitial: Char,
+): Long = count.toLong() * 256L + firstInitial.code
