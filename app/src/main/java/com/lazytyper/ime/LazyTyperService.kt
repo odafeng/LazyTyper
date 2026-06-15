@@ -49,10 +49,17 @@ class LazyTyperService :
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
+        // Compose resolves its window recomposer from the IME window's ROOT view, not
+        // from the ComposeView we return here. So the ViewTree owners must be attached
+        // to the window decor view — otherwise AbstractComposeView crashes with
+        // "ViewTreeLifecycleOwner not found" on attach (observed on Android 15).
+        window.window?.decorView?.let { decor ->
+            decor.setViewTreeLifecycleOwner(this)
+            decor.setViewTreeViewModelStoreOwner(this)
+            decor.setViewTreeSavedStateRegistryOwner(this)
+        }
+
         return ComposeView(this).apply {
-            setViewTreeLifecycleOwner(this@LazyTyperService)
-            setViewTreeViewModelStoreOwner(this@LazyTyperService)
-            setViewTreeSavedStateRegistryOwner(this@LazyTyperService)
             setContent {
                 KeyboardScreen(
                     engine = engine,
