@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.lazytyper.ime.ui.theme.LazyTyperTheme
 
 /**
  * Minimal launcher screen that walks the user through enabling + switching to the
@@ -34,7 +35,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            LazyTyperTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SettingsScreen()
                 }

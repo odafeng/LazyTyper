@@ -17,6 +17,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.ui.KeyboardScreen
+import com.lazytyper.ime.ui.theme.LazyTyperTheme
 
 /**
  * The LazyTyper keyboard. An [InputMethodService] is not an Activity, so to host
@@ -62,13 +63,15 @@ class LazyTyperService :
 
         return ComposeView(this).apply {
             setContent {
-                KeyboardScreen(
-                    engine = engine,
-                    onCommit = ::commit,
-                    onBackspace = ::deleteBeforeCursor,
-                    onDeleteLine = ::deleteCurrentLine,
-                    onEnter = ::sendEnter,
-                )
+                LazyTyperTheme {
+                    KeyboardScreen(
+                        engine = engine,
+                        onCommit = ::commit,
+                        onBackspace = ::deleteBeforeCursor,
+                        onDeleteLine = ::deleteCurrentLine,
+                        onEnter = ::sendEnter,
+                    )
+                }
             }
         }
     }

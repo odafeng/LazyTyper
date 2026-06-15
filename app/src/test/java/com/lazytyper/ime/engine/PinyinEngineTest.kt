@@ -5,33 +5,42 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PinyinEngineTest {
-    private fun newEngine(): PinyinEngine = PinyinEngine(PinyinDictionary.fromJson(loadDictJson()))
+    private fun newEngine(): PinyinEngine =
+        PinyinEngine(PinyinDictionary.fromAssets(loadAsset("pinyin_syllables.txt"), loadAsset("pinyin_words.txt")))
+
+    private fun type(
+        engine: PinyinEngine,
+        text: String,
+    ) = text.forEach { engine.pushKey(it) }
 
     @Test
-    fun `typing offers Hanzi candidates for the leading syllable`() {
+    fun `top candidate is the full-sentence conversion of the whole buffer`() {
         val engine = newEngine()
-        "ni".forEach { engine.pushKey(it) }
-        assertEquals("ni", engine.composing)
-        assertEquals("你", engine.candidates.first())
+        type(engine, "nihao")
+        assertEquals("nihao", engine.composing)
+        assertEquals("你好", engine.candidates.first())
     }
 
     @Test
-    fun `multi-syllable buffer shows candidates for the first syllable only`() {
+    fun `decodes a long multi-word pinyin sentence`() {
         val engine = newEngine()
-        "nihao".forEach { engine.pushKey(it) }
-        // leading syllable is "ni"
-        assertEquals("你", engine.candidates.first())
+        type(engine, "jintiantianqihenhao")
+        assertEquals("今天天氣很好", engine.candidates.first())
     }
 
     @Test
-    fun `selecting a candidate commits its Hanzi and consumes the leading syllable`() {
+    fun `composes words from single characters when no phrase exists`() {
         val engine = newEngine()
-        "nihao".forEach { engine.pushKey(it) }
-        val first = engine.selectCandidate(0)
-        assertEquals("你", first)
-        assertEquals("hao", engine.composing)
-        val second = engine.selectCandidate(0)
-        assertEquals("好", second)
+        type(engine, "woaini")
+        assertEquals("我愛你", engine.candidates.first())
+    }
+
+    @Test
+    fun `selecting candidate zero commits the whole sentence and clears the buffer`() {
+        val engine = newEngine()
+        type(engine, "nihao")
+        val committed = engine.selectCandidate(0)
+        assertEquals("你好", committed)
         assertEquals("", engine.composing)
         assertTrue(engine.candidates.isEmpty())
     }
@@ -39,7 +48,7 @@ class PinyinEngineTest {
     @Test
     fun `backspace edits the latin buffer`() {
         val engine = newEngine()
-        "hao".forEach { engine.pushKey(it) }
+        type(engine, "hao")
         engine.backspace()
         assertEquals("ha", engine.composing)
     }
@@ -47,22 +56,22 @@ class PinyinEngineTest {
     @Test
     fun `reset clears all state`() {
         val engine = newEngine()
-        "zhongguo".forEach { engine.pushKey(it) }
+        type(engine, "zhongguo")
         engine.reset()
         assertEquals("", engine.composing)
         assertTrue(engine.candidates.isEmpty())
     }
 
     @Test
-    fun `selecting out-of-range index commits nothing`() {
+    fun `selecting out-of-range index commits nothing and keeps the buffer`() {
         val engine = newEngine()
-        "guo".forEach { engine.pushKey(it) }
+        type(engine, "guo")
         assertEquals("", engine.selectCandidate(999))
         assertEquals("guo", engine.composing)
     }
 
-    private fun loadDictJson(): String =
-        requireNotNull(javaClass.classLoader?.getResourceAsStream("pinyin_dict.json")) {
-            "pinyin_dict.json test fixture missing"
+    private fun loadAsset(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) {
+            "$name test fixture missing"
         }.bufferedReader().use { it.readText() }
 }
