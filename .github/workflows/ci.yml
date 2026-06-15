@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  static-checks-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: ktlint
+        run: gradle ktlintCheck
+
+      - name: detekt
+        run: gradle detekt
+
+      - name: Android Lint
+        run: gradle :app:lintDebug
+
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest
+
+  # Native build is gated separately because it needs the NDK + the libchewing
+  # submodule. Enable once the submodule is vendored.
+  # assemble:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #       with: { submodules: recursive }
+  #     - uses: actions/setup-java@v4
+  #       with: { distribution: temurin, java-version: "17" }
+  #     - uses: android-actions/setup-android@v3
+  #     - uses: gradle/actions/setup-gradle@v4
+  #       with: { gradle-version: "8.10.2" }
+  #     - run: gradle :app:assembleDebug

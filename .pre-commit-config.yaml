@@ -1,0 +1,19 @@
+# Run `pre-commit install` once after cloning.
+# Requires the Gradle wrapper (open the project in Android Studio once, or run
+# `gradle wrapper`, to generate gradle/wrapper/gradle-wrapper.jar).
+repos:
+  - repo: local
+    hooks:
+      - id: ktlint
+        name: ktlint (format check)
+        entry: ./gradlew ktlintCheck
+        language: system
+        files: \.(kt|kts)$
+        pass_filenames: false
+
+      - id: detekt
+        name: detekt
+        entry: ./gradlew detekt
+        language: system
+        files: \.(kt|kts)$
+        pass_filenames: false
