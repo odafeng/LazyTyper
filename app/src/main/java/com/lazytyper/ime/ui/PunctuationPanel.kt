@@ -39,6 +39,7 @@ import com.lazytyper.ime.punctuation.PunctuationData
 fun PunctuationPanel(
     onCommit: (String) -> Unit,
     onBackspace: () -> Unit,
+    onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -48,7 +49,7 @@ fun PunctuationPanel(
     Column(modifier = modifier.fillMaxWidth()) {
         CategoryTabs(current = category, onSelect = { category = it })
         PunctuationGrid(glyphs = glyphs, onTap = onCommit)
-        PanelActionRow(onBackspace = onBackspace, onEnter = onEnter)
+        PanelActionRow(onBackspace = onBackspace, onBackspaceLong = onDeleteLine, onEnter = onEnter)
     }
 }
 

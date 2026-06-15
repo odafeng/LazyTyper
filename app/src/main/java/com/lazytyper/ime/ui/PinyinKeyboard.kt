@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,8 +28,10 @@ private val DIGITS = "1234567890".toList()
 fun PinyinKeyboard(
     onKey: (Char) -> Unit,
     onDigit: (Char) -> Unit,
+    onPunctuation: (String) -> Unit,
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
+    onBackspaceLong: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -38,7 +42,12 @@ fun PinyinKeyboard(
         PinyinKeymap.rows.forEach { row ->
             KeyRow(row = row, onKey = onKey)
         }
-        FunctionRow(onSpace = onSpace, onBackspace = onBackspace)
+        FunctionRow(
+            onPunctuation = onPunctuation,
+            onSpace = onSpace,
+            onBackspace = onBackspace,
+            onBackspaceLong = onBackspaceLong,
+        )
     }
 }
 
@@ -65,24 +74,53 @@ private fun KeyRow(
 
 @Composable
 private fun FunctionRow(
+    onPunctuation: (String) -> Unit,
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
+    onBackspaceLong: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1f))
         Button(
             onClick = onSpace,
-            modifier = Modifier.weight(3f).height(48.dp),
+            modifier = Modifier.weight(4f).height(48.dp),
         ) {
             Text(text = "空格／選字", fontSize = 16.sp)
         }
-        Button(
+        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1f))
+        LongPressKey(
             onClick = onBackspace,
-            modifier = Modifier.weight(1f).height(48.dp),
+            onLongClick = onBackspaceLong,
+            filled = true,
+            modifier = Modifier.weight(1.5f),
         ) {
-            Text(text = "⌫", fontSize = 18.sp)
+            Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
+    }
+}
+
+/** Tap inserts [primary]; long-press inserts [secondary] (shown as a small hint). */
+@Composable
+private fun PunctuationKey(
+    primary: String,
+    secondary: String,
+    onPunctuation: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LongPressKey(
+        onClick = { onPunctuation(primary) },
+        onLongClick = { onPunctuation(secondary) },
+        modifier = modifier,
+    ) {
+        Text(text = primary, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = secondary,
+            fontSize = 9.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 3.dp),
+        )
     }
 }

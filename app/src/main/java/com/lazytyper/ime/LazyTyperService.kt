@@ -66,6 +66,7 @@ class LazyTyperService :
                     engine = engine,
                     onCommit = ::commit,
                     onBackspace = ::deleteBeforeCursor,
+                    onDeleteLine = ::deleteCurrentLine,
                     onEnter = ::sendEnter,
                 )
             }
@@ -78,6 +79,15 @@ class LazyTyperService :
 
     private fun deleteBeforeCursor() {
         currentInputConnection?.deleteSurroundingText(1, 0)
+    }
+
+    // Long-press backspace: delete from the cursor back to the start of the current line.
+    private fun deleteCurrentLine() {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(MAX_LINE_SCAN, 0) ?: return
+        val lastNewline = before.lastIndexOf('\n')
+        val count = if (lastNewline >= 0) before.length - lastNewline - 1 else before.length
+        ic.deleteSurroundingText(if (count > 0) count else 1, 0)
     }
 
     // Send a real Enter key so the target field decides newline vs. submit action.
@@ -96,5 +106,9 @@ class LazyTyperService :
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val MAX_LINE_SCAN = 1000
     }
 }

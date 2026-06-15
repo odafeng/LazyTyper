@@ -6,6 +6,11 @@ complexity:
     active: true
     functionThreshold: 7
     constructorThreshold: 7
+    # Compose keyboard composables legitimately take many small key callbacks.
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    # Compose UI functions are declarative and routinely exceed the line threshold.
+    ignoreAnnotated: ['Composable']
   TooManyFunctions:
     # JNI bridge classes naturally hold many small `external` declarations.
     thresholdInClasses: 15

@@ -26,6 +26,7 @@ fun KeyboardScreen(
     engine: ImeEngine,
     onCommit: (String) -> Unit,
     onBackspace: () -> Unit,
+    onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -35,11 +36,27 @@ fun KeyboardScreen(
         Column {
             ModeBar(current = mode, onSelect = { mode = it })
             when (mode) {
-                InputMode.PINYIN -> PinyinPanel(engine = engine, onCommit = onCommit, onBackspace = onBackspace)
+                InputMode.PINYIN ->
+                    PinyinPanel(
+                        engine = engine,
+                        onCommit = onCommit,
+                        onBackspace = onBackspace,
+                        onDeleteLine = onDeleteLine,
+                    )
                 InputMode.EMOJI ->
-                    EmojiPanel(onCommit = onCommit, onBackspace = onBackspace, onEnter = onEnter)
+                    EmojiPanel(
+                        onCommit = onCommit,
+                        onBackspace = onBackspace,
+                        onDeleteLine = onDeleteLine,
+                        onEnter = onEnter,
+                    )
                 InputMode.PUNCTUATION ->
-                    PunctuationPanel(onCommit = onCommit, onBackspace = onBackspace, onEnter = onEnter)
+                    PunctuationPanel(
+                        onCommit = onCommit,
+                        onBackspace = onBackspace,
+                        onDeleteLine = onDeleteLine,
+                        onEnter = onEnter,
+                    )
                 InputMode.VOICE -> VoicePanel(onCommit = onCommit)
             }
         }
@@ -51,6 +68,7 @@ private fun PinyinPanel(
     engine: ImeEngine,
     onCommit: (String) -> Unit,
     onBackspace: () -> Unit,
+    onDeleteLine: () -> Unit,
 ) {
     var tick by remember { mutableIntStateOf(0) }
 
@@ -83,6 +101,15 @@ private fun PinyinPanel(
                 onCommit(digit.toString())
                 tick++
             },
+            onPunctuation = { mark ->
+                // Commit any in-progress pinyin first, then the punctuation mark.
+                if (engine.composing.isNotEmpty()) {
+                    val text = engine.selectCandidate(0)
+                    if (text.isNotEmpty()) onCommit(text)
+                }
+                onCommit(mark)
+                tick++
+            },
             onSpace = {
                 if (engine.candidates.isNotEmpty()) {
                     val text = engine.selectCandidate(0)
@@ -97,6 +124,15 @@ private fun PinyinPanel(
                     onBackspace()
                 } else {
                     engine.backspace()
+                }
+                tick++
+            },
+            onBackspaceLong = {
+                // Clear an in-progress pinyin buffer, otherwise delete the whole line.
+                if (engine.composing.isEmpty()) {
+                    onDeleteLine()
+                } else {
+                    engine.reset()
                 }
                 tick++
             },

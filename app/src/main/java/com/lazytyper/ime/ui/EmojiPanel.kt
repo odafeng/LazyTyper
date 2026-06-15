@@ -43,6 +43,7 @@ import com.lazytyper.ime.emoji.EmojiRecentsStore
 fun EmojiPanel(
     onCommit: (String) -> Unit,
     onBackspace: () -> Unit,
+    onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,7 +68,7 @@ fun EmojiPanel(
                 },
             )
         }
-        PanelActionRow(onBackspace = onBackspace, onEnter = onEnter)
+        PanelActionRow(onBackspace = onBackspace, onBackspaceLong = onDeleteLine, onEnter = onEnter)
     }
 }
 
