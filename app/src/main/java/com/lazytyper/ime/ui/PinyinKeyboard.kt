@@ -2,6 +2,7 @@ package com.lazytyper.ime.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,17 +14,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lazytyper.ime.keymap.BopomofoKey
-import com.lazytyper.ime.keymap.BopomofoKeymap
-
-private const val KEYS_PER_ROW = 10
+import com.lazytyper.ime.keymap.PinyinKeymap
 
 /**
- * The Bopomofo key grid plus a function row (space / backspace). Each symbol key
- * reports its ASCII code via [onKey]; the engine maps it back to the phonetic symbol.
+ * The QWERTY letter grid plus a function row (space / backspace). Each letter key
+ * reports its ASCII code via [onKey]; the engine builds the pinyin buffer from it.
  */
 @Composable
-fun BopomofoKeyboard(
+fun PinyinKeyboard(
     onKey: (Char) -> Unit,
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
@@ -33,7 +31,7 @@ fun BopomofoKeyboard(
         modifier = modifier.fillMaxWidth().padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        BopomofoKeymap.keys.chunked(KEYS_PER_ROW).forEach { row ->
+        PinyinKeymap.rows.forEach { row ->
             KeyRow(row = row, onKey = onKey)
         }
         FunctionRow(onSpace = onSpace, onBackspace = onBackspace)
@@ -42,25 +40,21 @@ fun BopomofoKeyboard(
 
 @Composable
 private fun KeyRow(
-    row: List<BopomofoKey>,
+    row: List<Char>,
     onKey: (Char) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        row.forEach { key ->
+        row.forEach { letter ->
             OutlinedButton(
-                onClick = { onKey(key.asciiKey) },
+                onClick = { onKey(letter) },
                 modifier = Modifier.weight(1f).height(44.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                contentPadding = PaddingValues(0.dp),
             ) {
-                Text(text = key.symbol, fontSize = 18.sp)
+                Text(text = letter.toString(), fontSize = 18.sp)
             }
-        }
-        // Pad the last (short) row so keys keep a consistent width.
-        repeat(KEYS_PER_ROW - row.size) {
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         }
     }
 }

@@ -1,13 +1,11 @@
 package com.lazytyper.ime.engine
 
-import com.lazytyper.ime.keymap.BopomofoKeymap
-
 /**
- * Conversion-less fallback engine. It echoes the typed Bopomofo symbols so the full
+ * Conversion-less fallback engine. It echoes the typed latin pinyin letters so the full
  * keyboard pipeline (tap -> pre-edit -> commit) is verifiable before libchewing is
- * built. Selecting the (only) candidate commits the raw Bopomofo string.
+ * built. Selecting the (only) candidate commits the raw pinyin string.
  *
- * This is NOT a real IME engine — there is no Bopomofo -> Hanzi conversion here.
+ * This is NOT a real IME engine — there is no Pinyin -> Hanzi conversion here.
  * [ChewingEngine] replaces it once the native submodule is in place.
  */
 class StubEngine : ImeEngine {
@@ -20,8 +18,9 @@ class StubEngine : ImeEngine {
         get() = if (buffer.isEmpty()) emptyList() else listOf(buffer.toString())
 
     override fun pushKey(asciiKey: Char) {
-        val symbol = BopomofoKeymap.symbolByAscii[asciiKey] ?: return
-        buffer.append(symbol)
+        if (asciiKey in 'a'..'z') {
+            buffer.append(asciiKey)
+        }
     }
 
     override fun backspace() {

@@ -28,6 +28,8 @@ Java_com_lazytyper_ime_engine_ChewingEngine_nativeNew(
     env->ReleaseStringUTFChars(dataPath, path);
     if (ctx != nullptr) {
         chewing_set_maxChiSymbolLen(ctx, 16);
+        // Hanyu Pinyin: typed latin letters convert to Hanzi candidates.
+        chewing_set_KBType(ctx, KB_HANYU_PINYIN);
     }
     return reinterpret_cast<jlong>(ctx);
 #else

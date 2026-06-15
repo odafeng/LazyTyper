@@ -1,25 +1,25 @@
 package com.lazytyper.ime.engine
 
 /**
- * Abstraction over the Bopomofo conversion engine so the keyboard UI is decoupled
+ * Abstraction over the Pinyin conversion engine so the keyboard UI is decoupled
  * from libchewing. [ChewingEngine] is the real implementation; [StubEngine] is the
  * fallback used until the native library is wired (see EngineFactory).
  *
- * The UI feeds ASCII keys (from the standard Bopomofo layout) into [pushKey] and
- * reads [composing] / [candidates] back to render. Committing happens by either
- * picking a candidate ([selectCandidate]) or pulling an auto-committed string.
+ * The UI feeds latin letters (from the QWERTY layout) into [pushKey] and reads
+ * [composing] / [candidates] back to render. Committing happens by either picking a
+ * candidate ([selectCandidate]) or pulling an auto-committed string.
  */
 interface ImeEngine {
-    /** Bopomofo symbols typed but not yet turned into a character (the pre-edit). */
+    /** Letters typed but not yet turned into a character (the pinyin pre-edit). */
     val composing: String
 
     /** Current candidate characters/phrases for the composing buffer. */
     val candidates: List<String>
 
-    /** Feed one ASCII key from the standard Bopomofo layout (e.g. 's' for ㄋ). */
+    /** Feed one latin letter from the QWERTY layout (e.g. 'n' for the start of "ni"). */
     fun pushKey(asciiKey: Char)
 
-    /** Remove the last Bopomofo symbol from the pre-edit. */
+    /** Remove the last letter from the pre-edit. */
     fun backspace()
 
     /**
