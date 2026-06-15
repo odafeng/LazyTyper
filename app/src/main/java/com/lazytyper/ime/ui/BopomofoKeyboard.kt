@@ -41,7 +41,10 @@ fun BopomofoKeyboard(
 }
 
 @Composable
-private fun KeyRow(row: List<BopomofoKey>, onKey: (Char) -> Unit) {
+private fun KeyRow(
+    row: List<BopomofoKey>,
+    onKey: (Char) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -63,7 +66,10 @@ private fun KeyRow(row: List<BopomofoKey>, onKey: (Char) -> Unit) {
 }
 
 @Composable
-private fun FunctionRow(onSpace: () -> Unit, onBackspace: () -> Unit) {
+private fun FunctionRow(
+    onSpace: () -> Unit,
+    onBackspace: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),

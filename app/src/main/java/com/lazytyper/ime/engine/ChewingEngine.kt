@@ -11,7 +11,6 @@ import android.util.Log
  * the caller falls back to [StubEngine].
  */
 class ChewingEngine private constructor(private var handle: Long) : ImeEngine {
-
     override val composing: String
         get() = nativeBopomofo(handle)
 
@@ -45,12 +44,25 @@ class ChewingEngine private constructor(private var handle: Long) : ImeEngine {
 
     // --- JNI surface (implemented in cpp/chewing_jni.cpp) ---
     private external fun nativeBopomofo(handle: Long): String
+
     private external fun nativeCandidates(handle: Long): Array<String>
-    private external fun nativePush(handle: Long, key: Int)
+
+    private external fun nativePush(
+        handle: Long,
+        key: Int,
+    )
+
     private external fun nativeBackspace(handle: Long)
-    private external fun nativeSelect(handle: Long, index: Int)
+
+    private external fun nativeSelect(
+        handle: Long,
+        index: Int,
+    )
+
     private external fun nativeCommit(handle: Long): String
+
     private external fun nativeFree(handle: Long)
+
     private external fun nativeNew(dataPath: String): Long
 
     companion object {

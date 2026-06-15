@@ -17,6 +17,5 @@ object EngineFactory {
         return ChewingEngine.tryCreate(dataDir.absolutePath) ?: StubEngine()
     }
 
-    private fun chewingDataDir(context: Context): File =
-        File(context.filesDir, "chewing").apply { mkdirs() }
+    private fun chewingDataDir(context: Context): File = File(context.filesDir, "chewing").apply { mkdirs() }
 }

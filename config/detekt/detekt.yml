@@ -6,6 +6,9 @@ complexity:
     active: true
     functionThreshold: 7
     constructorThreshold: 7
+  TooManyFunctions:
+    # JNI bridge classes naturally hold many small `external` declarations.
+    thresholdInClasses: 15
 
 style:
   MagicNumber:
