@@ -3,6 +3,8 @@ package com.lazytyper.ime
 import android.inputmethodservice.InputMethodService
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.ExtractedTextRequest
+import android.widget.Toast
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -15,9 +17,17 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.lazytyper.ime.config.AppConfig
 import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
+import com.lazytyper.ime.voice.HttpTextRefiner
+import com.lazytyper.ime.voice.RefineError
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * The LazyTyper keyboard. An [InputMethodService] is not an Activity, so to host
@@ -40,6 +50,10 @@ class LazyTyperService :
         get() = savedStateController.savedStateRegistry
 
     private val engine by lazy { EngineFactory.create(this) }
+    private val appConfig by lazy { AppConfig(this) }
+
+    // IME-scoped scope for the network refine action; cancelled in onDestroy.
+    private val imeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
         super.onCreate()
@@ -70,6 +84,7 @@ class LazyTyperService :
                         onBackspace = ::deleteBeforeCursor,
                         onDeleteLine = ::deleteCurrentLine,
                         onEnter = ::sendEnter,
+                        onRefine = ::refineCurrentField,
                     )
                 }
             }
@@ -78,6 +93,64 @@ class LazyTyperService :
 
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
+    }
+
+    /**
+     * "AI 潤飾": read the whole current field, send it to the user's backend, and replace
+     * the field with the refined result. [onDone] always fires (success or failure) so the
+     * panel can clear its "整理中…" state. Degrades gracefully — a missing config or a
+     * network error just surfaces a Toast and leaves the text untouched.
+     */
+    private fun refineCurrentField(onDone: () -> Unit) {
+        if (!appConfig.isConfigured) {
+            toast("請先在設定填入 AI 後端網址與 token")
+            onDone()
+            return
+        }
+        val ic = currentInputConnection
+        val current = ic?.let { readFieldText(it) }.orEmpty()
+        if (current.isEmpty()) {
+            toast("沒有可潤飾的文字")
+            onDone()
+            return
+        }
+
+        val refiner = HttpTextRefiner(appConfig.backendUrl, appConfig.appToken)
+        imeScope.launch {
+            try {
+                val refined = refiner.refine(current)
+                replaceFieldText(refined)
+            } catch (e: RefineError) {
+                toast(e.message ?: "AI 潤飾失敗")
+            } finally {
+                onDone()
+            }
+        }
+    }
+
+    // Read the entire field, preferring getExtractedText; fall back to before+after cursor.
+    private fun readFieldText(ic: android.view.inputmethod.InputConnection): String {
+        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
+        if (extracted?.text != null) return extracted.text.toString()
+        val before = ic.getTextBeforeCursor(MAX_FIELD_SCAN, 0) ?: ""
+        val after = ic.getTextAfterCursor(MAX_FIELD_SCAN, 0) ?: ""
+        return before.toString() + after.toString()
+    }
+
+    // Replace the whole field: clear surrounding text around the cursor, then commit anew.
+    private fun replaceFieldText(text: String) {
+        val ic = currentInputConnection ?: return
+        ic.beginBatchEdit()
+        ic.finishComposingText()
+        val before = ic.getTextBeforeCursor(MAX_FIELD_SCAN, 0)?.length ?: 0
+        val after = ic.getTextAfterCursor(MAX_FIELD_SCAN, 0)?.length ?: 0
+        ic.deleteSurroundingText(before, after)
+        ic.commitText(text, 1)
+        ic.endBatchEdit()
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun deleteBeforeCursor() {
@@ -106,6 +179,7 @@ class LazyTyperService :
     }
 
     override fun onDestroy() {
+        imeScope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         super.onDestroy()
@@ -113,5 +187,6 @@ class LazyTyperService :
 
     private companion object {
         const val MAX_LINE_SCAN = 1000
+        const val MAX_FIELD_SCAN = 100_000
     }
 }

@@ -31,6 +31,7 @@ fun KeyboardScreen(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
+    onRefine: (onDone: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var mode by remember { mutableStateOf(InputMode.VOICE) }
@@ -57,6 +58,7 @@ fun KeyboardScreen(
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
+                        onRefine = onRefine,
                     )
                     CornerEmojiKey(
                         onEmoji = { overlay = Overlay.EMOJI },
@@ -96,9 +98,10 @@ private fun ModeBody(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
+    onRefine: (onDone: () -> Unit) -> Unit,
 ) {
     when (mode) {
-        InputMode.VOICE -> VoicePanel(onCommit = onCommit)
+        InputMode.VOICE -> VoicePanel(onCommit = onCommit, onRefine = onRefine)
         InputMode.EN ->
             EnglishKeyboard(
                 onCommit = onCommit,

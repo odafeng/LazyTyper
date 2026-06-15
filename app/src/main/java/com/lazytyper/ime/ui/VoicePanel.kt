@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VoicePanel(
     onCommit: (String) -> Unit,
+    onRefine: (onDone: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     pipeline: VoicePipeline = remember { VoicePipeline() },
 ) {
@@ -55,12 +57,13 @@ fun VoicePanel(
             PackageManager.PERMISSION_GRANTED
 
     var listening by remember { mutableStateOf(false) }
+    var refining by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("點擊麥克風開始說話") }
 
     Column(
         modifier = modifier.fillMaxWidth().height(200.dp).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         if (!hasMicPermission) {
             Text(
@@ -69,35 +72,49 @@ fun VoicePanel(
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.error,
             )
-            return@Column
+        } else {
+            MicButton(
+                listening = listening,
+                onClick = {
+                    if (listening) return@MicButton
+                    listening = true
+                    status = "聆聽中…"
+                    scope.launch {
+                        val text = pipeline.listen()
+                        listening = false
+                        if (text.isNotEmpty()) {
+                            onCommit(text)
+                            status = "已輸入"
+                        } else {
+                            // NoOp pipeline: cloud voice 尚未設定。
+                            status = "語音辨識尚未設定"
+                        }
+                    }
+                },
+            )
+
+            Text(
+                text = status,
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
-        MicButton(
-            listening = listening,
+        // AI 潤飾 works on whatever is already in the field, so it stays available even
+        // without the mic permission.
+        Button(
             onClick = {
-                if (listening) return@MicButton
-                listening = true
-                status = "聆聽中…"
-                scope.launch {
-                    val text = pipeline.listen()
-                    listening = false
-                    if (text.isNotEmpty()) {
-                        onCommit(text)
-                        status = "已輸入"
-                    } else {
-                        // NoOp pipeline: cloud voice 尚未設定。
-                        status = "語音辨識尚未設定"
-                    }
-                }
+                if (refining) return@Button
+                refining = true
+                onRefine { refining = false }
             },
-        )
-
-        Text(
-            text = status,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        ) {
+            Text(
+                text = if (refining) "整理中…" else "✨ AI 潤飾",
+                fontSize = 16.sp,
+            )
+        }
     }
 }
 

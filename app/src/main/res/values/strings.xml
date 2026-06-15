@@ -8,4 +8,9 @@
     <string name="settings_switch">2. 切換到 LazyTyper</string>
     <string name="settings_mic">3. 授予麥克風權限（語音輸入）</string>
     <string name="settings_engine_status">輸入引擎狀態</string>
+    <string name="settings_ai_section">AI 潤飾設定</string>
+    <string name="settings_ai_url">AI 後端網址</string>
+    <string name="settings_ai_token">APP Token</string>
+    <string name="settings_ai_save">儲存 AI 設定</string>
+    <string name="settings_ai_saved">已儲存</string>
 </resources>

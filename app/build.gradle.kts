@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.emoji2)
     implementation(libs.androidx.emoji2.views)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.coroutines.android)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -73,4 +75,8 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.coroutines.test)
+    // android.jar's org.json is a stub that throws in JVM unit tests; use a real impl.
+    testImplementation(libs.json)
 }
