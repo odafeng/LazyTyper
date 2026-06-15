@@ -20,9 +20,12 @@ import com.lazytyper.ime.keymap.PinyinKeymap
  * The QWERTY letter grid plus a function row (space / backspace). Each letter key
  * reports its ASCII code via [onKey]; the engine builds the pinyin buffer from it.
  */
+private val DIGITS = "1234567890".toList()
+
 @Composable
 fun PinyinKeyboard(
     onKey: (Char) -> Unit,
+    onDigit: (Char) -> Unit,
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
     modifier: Modifier = Modifier,
@@ -31,6 +34,7 @@ fun PinyinKeyboard(
         modifier = modifier.fillMaxWidth().padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        KeyRow(row = DIGITS, onKey = onDigit)
         PinyinKeymap.rows.forEach { row ->
             KeyRow(row = row, onKey = onKey)
         }

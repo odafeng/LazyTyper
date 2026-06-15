@@ -74,6 +74,15 @@ private fun PinyinPanel(
                 engine.pushKey(ascii)
                 tick++
             },
+            onDigit = { digit ->
+                // Commit any in-progress pinyin first, then the digit itself.
+                if (engine.composing.isNotEmpty()) {
+                    val text = engine.selectCandidate(0)
+                    if (text.isNotEmpty()) onCommit(text)
+                }
+                onCommit(digit.toString())
+                tick++
+            },
             onSpace = {
                 if (engine.candidates.isNotEmpty()) {
                     val text = engine.selectCandidate(0)
