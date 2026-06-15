@@ -80,6 +80,11 @@ private fun KeyRow(
                 onClick = { onKey(letter) },
                 modifier = Modifier.weight(1f).height(44.dp),
                 contentPadding = PaddingValues(0.dp),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
             ) {
                 Text(text = label(letter), fontSize = 18.sp)
             }
@@ -121,6 +126,11 @@ private fun FunctionRow(
             onClick = { onCommit(",") },
             modifier = Modifier.weight(1f).height(48.dp),
             contentPadding = PaddingValues(0.dp),
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
         ) {
             Text(text = ",", fontSize = 18.sp)
         }
@@ -134,6 +144,11 @@ private fun FunctionRow(
             onClick = { onCommit(".") },
             modifier = Modifier.weight(1f).height(48.dp),
             contentPadding = PaddingValues(0.dp),
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
         ) {
             Text(text = ".", fontSize = 18.sp)
         }
