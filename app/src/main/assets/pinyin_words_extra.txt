@@ -15,12 +15,16 @@ xihuan	喜歡	60000
 zhongguoren	中國人	40000
 nihao	你好	90000
 # --- 臺/台 readings: both are valid Traditional forms; output stays Traditional. ---
-taiwan	臺灣	90000
-taiwan	台灣	88000
-taiyu	臺語	60000
-taiyu	台語	58000
-tai	臺	16964
-tai	台	14000
+# --- freqs lifted above the libchewing base so 臺* leads its 台* variant. ---
+taiwan	臺灣	990000
+taiwan	台灣	980000
+taiyu	臺語	960000
+taiyu	台語	950000
+tai	臺	200000
+tai	台	190000
+# --- Taiwan-preferred sentence-context readings/phrases over the libchewing base. ---
+zhe	這	900000
+beijing	北京	900000
 # --- polyphone single-char readings (mozillazg/pinyin-data, Traditional via OpenCC s2t) ---
 a	呵	60
 ai	乃	817
@@ -672,7 +676,7 @@ jiang	強	2890
 jiang	紅	372
 jiang	虹	151
 jiao	卻	10224
-jiao	覺	6705
+jiao	覺	18000
 jiao	橋	1416
 jiao	咬	593
 jiao	校	458
@@ -1913,3 +1917,11 @@ zuo	酢	17
 zuo	嘬	12
 ei	欸	50
 ei	誒	39
+# --- rare syllables that lack a single-char reading in the libchewing base; ---
+# --- minimal fallbacks so every valid syllable in pinyin_syllables.txt decodes. ---
+biang	𰻝	1
+len	㬺	1
+wong	㼯	1
+rua	挼	16
+hm	噷	764
+m	呣	4
