@@ -57,10 +57,18 @@ class PinyinDictionary(
             values.forEach { it.sortByDescending { pair -> pair.second.freq } }
         }
 
-    /** Best single Hanzi for each initial letter (highest-frequency reading starting with it). */
+    /**
+     * Best single Hanzi for each initial letter: the highest-frequency reading among ALL
+     * syllables that START WITH that letter (e.g. m -> ma/me/mei/mi/men/ming/... picks the
+     * globally most frequent m-char). Single-letter standalone syllables (the rare bare
+     * interjections m->呣, n->嗯/唔, ng/hm/hng) are skipped so they never become the
+     * representative char for an initial-letter token.
+     */
     private val bestByInitial: Map<Char, Entry> =
         buildMap {
-            for (syllable in syllables) {
+            // Skip single-letter standalone syllables so a bare interjection never represents an
+            // initial; pick the globally most frequent reading among multi-letter syllables.
+            for (syllable in syllables.filter { it.length >= 2 }) {
                 val entry = words[syllable]?.firstOrNull() ?: continue
                 val current = this[syllable[0]]
                 if (current == null || entry.freq > current.freq) this[syllable[0]] = entry
@@ -127,6 +135,14 @@ class PinyinDictionary(
         val tail = buffer.substring(matchedLen)
         val out = LinkedHashSet<String>()
         val initials = if (buffer.length >= 2) initialsIndex[buffer].orEmpty() else emptyList()
+
+        // Trailing lone-initial WORD prediction (P1, mid-word): a final m/n was greedily eaten as
+        // its OWN bare interjection syllable (m->呣, n->嗯), e.g. "zenm"=[zen,m], so the buffer
+        // "fully decodes" yet the user means a word (zenm->怎麼, ganm->幹嘛). When the greedy path's
+        // last syllable is that lone initial, reinterpret it as an initial-letter remainder and
+        // surface those mixed WORD predictions FIRST, above the literal "怎呣" char-by-char combo.
+        val loneHead = loneTrailingInitialHead(buffer, decodeSyllablePath(buffer))
+        if (loneHead != null) MixedDecoder(loneHead, buffer.substring(loneHead.length)).predictInto(out, limit)
 
         // Mixed full-pinyin + trailing-initials WORD prediction (P1): when the buffer ends in
         // an initial-letter remainder (e.g. "xiw"->希望, "jued"->覺得) the user means a word, so
@@ -577,3 +593,20 @@ private fun bucketKey(
     count: Int,
     firstInitial: Char,
 ): Long = count.toLong() * 256L + firstInitial.code
+
+/**
+ * The head (buffer minus its last char) when the greedy syllable [path] tiles all of [buffer] and
+ * its LAST syllable is a lone m/n — the rare bare interjection the path ate on its own (e.g.
+ * "zenm"=[zen,m]). Otherwise null. m and n are the only single-consonant standalone pinyin
+ * syllables, so a trailing one mid-word is really the initial of a word.
+ */
+private fun loneTrailingInitialHead(
+    buffer: String,
+    path: List<Int>,
+): String? {
+    if (path.size < 2 || path.last() != buffer.length) return null
+    val lastStart = path[path.size - 2]
+    if (buffer.length - lastStart != 1) return null
+    val last = buffer.last()
+    return if (last == 'm' || last == 'n') buffer.substring(0, lastStart) else null
+}

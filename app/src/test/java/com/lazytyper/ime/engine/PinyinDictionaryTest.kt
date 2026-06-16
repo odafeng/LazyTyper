@@ -2,6 +2,7 @@ package com.lazytyper.ime.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -186,6 +187,23 @@ class PinyinDictionaryTest {
     fun `decode keeps an in-progress trailing fragment verbatim`() {
         // "nihaoz" -> 你好 + leftover "z" still being typed.
         assertEquals("你好z", dict.decode("nihaoz"))
+    }
+
+    @Test
+    fun `trailing lone initial m predicts the word above the rare interjection combo`() {
+        // "zenm" greedily tiles as [zen, m]; the bare m-syllable reading is 呣 (rare, freq 4).
+        // The trailing m is really an initial of a word, so 怎麼 must lead and 怎呣 must NOT be first.
+        val zenm = dict.decodeCandidates("zenm")
+        assertEquals("怎麼 should be candidate 0 of $zenm", "怎麼", zenm.first())
+        assertTrue("怎呣 must not be first in $zenm", zenm.indexOf("怎呣").let { it == -1 || it > 0 })
+        // "ganm": the genuine word 幹嗎 must be prominent (top few) and 幹呣 must not lead.
+        val ganm = dict.decodeCandidates("ganm")
+        assertTrue("expected 幹嗎 in $ganm", ganm.contains("幹嗎"))
+        assertTrue("幹嗎 should be prominent in $ganm", ganm.take(4).contains("幹嗎"))
+        assertNotEquals("幹呣 must not be candidate 0 of $ganm", "幹呣", ganm.first())
+        // Whichever leads must be a real fully-converted word, never the rare 呣 interjection combo.
+        assertTrue("candidate 0 of $ganm must be a real word", ganm.first().none { it in 'a'..'z' })
+        assertFalse("呣 must not appear in the leading candidate", ganm.first().contains('呣'))
     }
 
     @Test
