@@ -22,9 +22,10 @@ import com.lazytyper.ime.config.AppConfig
 import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
-import com.lazytyper.ime.voice.AutoPolishDecision
 import com.lazytyper.ime.voice.HttpTextRefiner
+import com.lazytyper.ime.voice.OnDeviceRefiner
 import com.lazytyper.ime.voice.RefineError
+import com.lazytyper.ime.voice.RefinerProvider
 import com.lazytyper.ime.voice.SpeechInput
 import com.lazytyper.ime.voice.VoiceUiState
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,20 @@ class LazyTyperService :
 
     private val engine by lazy { EngineFactory.create(this) }
     private val appConfig by lazy { AppConfig(this) }
+
+    // On-device GenAI refiner (free/offline). Closed in onDestroy.
+    private val onDeviceRefiner by lazy { OnDeviceRefiner(this) }
+
+    /**
+     * Builds a [RefinerProvider] fresh per call so it reads the latest cloud config: on-device
+     * GenAI first (free), else the user's cloud backend if configured, else none.
+     */
+    private fun refinerProvider(): RefinerProvider =
+        RefinerProvider(
+            onDevice = onDeviceRefiner,
+            cloud = if (appConfig.isConfigured) HttpTextRefiner(appConfig.backendUrl, appConfig.appToken) else null,
+            cloudConfigured = appConfig.isConfigured,
+        )
 
     // IME-scoped scope for the network refine action; cancelled in onDestroy.
     private val imeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -127,22 +142,21 @@ class LazyTyperService :
 
     /**
      * A FINAL on-device transcript. By default (auto-polish OFF) the raw text is committed
-     * directly — zero cloud cost. When the user has turned auto-polish ON *and* a backend
-     * is configured, the transcript is sent through the AI refiner first and the polished
-     * result is committed instead (removes fillers etc.). On any refine failure we fall
-     * back to committing the raw transcript so dictation never silently drops text.
+     * directly. When auto-polish is ON, the transcript is routed through [refinerProvider]:
+     * on-device GenAI first (free/offline), else the cloud backend if configured. If no
+     * engine is usable, or any refine fails, we fall back to committing the raw transcript
+     * so dictation never silently drops text.
      */
     private fun onFinalTranscript(raw: String) {
         if (raw.isEmpty()) return
-        if (!AutoPolishDecision.shouldPolish(appConfig.autoPolish, appConfig.isConfigured)) {
+        if (!appConfig.autoPolish) {
             commit(raw)
             return
         }
-        val refiner = HttpTextRefiner(appConfig.backendUrl, appConfig.appToken)
         imeScope.launch {
             val text =
                 try {
-                    refiner.refine(raw)
+                    refinerProvider().resolve()?.second?.refine(raw) ?: raw
                 } catch (e: RefineError) {
                     toast(e.message ?: "AI 整理失敗，已輸入原始文字")
                     raw
@@ -152,17 +166,13 @@ class LazyTyperService :
     }
 
     /**
-     * "AI 潤飾": read the whole current field, send it to the user's backend, and replace
-     * the field with the refined result. [onDone] always fires (success or failure) so the
-     * panel can clear its "整理中…" state. Degrades gracefully — a missing config or a
-     * network error just surfaces a Toast and leaves the text untouched.
+     * "AI 潤飾": read the whole current field and replace it with the refined result, routed
+     * through [refinerProvider] — on-device GenAI first (free/offline), else the cloud backend
+     * if configured, else surface "此裝置無法使用 AI 整理". [onDone] always fires so the panel
+     * can clear its "整理中…" state. Degrades gracefully — errors surface a Toast and leave the
+     * text untouched.
      */
     private fun refineCurrentField(onDone: () -> Unit) {
-        if (!appConfig.isConfigured) {
-            toast("請先在設定填入 AI 後端網址與 token")
-            onDone()
-            return
-        }
         val ic = currentInputConnection
         val current = ic?.let { readFieldText(it) }.orEmpty()
         if (current.isEmpty()) {
@@ -171,11 +181,14 @@ class LazyTyperService :
             return
         }
 
-        val refiner = HttpTextRefiner(appConfig.backendUrl, appConfig.appToken)
         imeScope.launch {
             try {
-                val refined = refiner.refine(current)
-                replaceFieldText(refined)
+                val engine = refinerProvider().resolve()
+                if (engine == null) {
+                    toast(RefineError.DeviceUnsupported().message ?: "此裝置無法使用 AI 整理")
+                    return@launch
+                }
+                replaceFieldText(engine.second.refine(current))
             } catch (e: RefineError) {
                 toast(e.message ?: "AI 潤飾失敗")
             } finally {
@@ -238,6 +251,7 @@ class LazyTyperService :
 
     override fun onDestroy() {
         speechInput.release()
+        onDeviceRefiner.close()
         imeScope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()

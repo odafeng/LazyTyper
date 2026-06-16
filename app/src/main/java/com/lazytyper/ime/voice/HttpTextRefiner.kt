@@ -17,6 +17,9 @@ sealed class RefineError(message: String, cause: Throwable? = null) : Exception(
     /** Backend URL / token not filled in yet — point the user at settings. */
     object NotConfigured : RefineError("AI 後端尚未設定")
 
+    /** The on-device GenAI feature is not supported / available on this device. */
+    class DeviceUnsupported(cause: Throwable? = null) : RefineError("此裝置無法使用 AI 整理", cause)
+
     /** Backend reached but returned a non-2xx status. */
     class BadResponse(val code: Int) : RefineError("AI 後端錯誤 ($code)")
 

@@ -67,6 +67,11 @@ dependencies {
     implementation(libs.androidx.emoji2.views)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
+    // On-device GenAI (Gemini Nano via AICore) for free/offline text cleanup.
+    implementation(libs.mlkit.genai.rewriting)
+    implementation(libs.mlkit.genai.proofreading)
+    // .await() bridge for the GenAI ListenableFuture-based APIs.
+    implementation(libs.kotlinx.coroutines.guava)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

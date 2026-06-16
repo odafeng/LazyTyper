@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lazytyper.ime.config.AppConfig
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
+import com.lazytyper.ime.voice.OnDeviceRefiner
+import com.lazytyper.ime.voice.RefineEngine
+import com.lazytyper.ime.voice.RefinerProvider
 
 /**
  * Minimal launcher screen that walks the user through enabling + switching to the
@@ -65,6 +69,19 @@ private fun SettingsScreen() {
     var backendUrl by remember { mutableStateOf(appConfig.backendUrl) }
     var appToken by remember { mutableStateOf(appConfig.appToken) }
     var autoPolish by remember { mutableStateOf(appConfig.autoPolish) }
+
+    // Resolve which engine AI 整理 would currently use (on-device probe is async).
+    var engine by remember { mutableStateOf<RefineEngine?>(null) }
+    LaunchedEffect(backendUrl, appToken) {
+        val onDevice = OnDeviceRefiner(context)
+        val available =
+            try {
+                onDevice.isAvailable()
+            } finally {
+                onDevice.close()
+            }
+        engine = RefinerProvider.select(available, appConfig.isConfigured)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -99,6 +116,23 @@ private fun SettingsScreen() {
         Text(
             text = stringResource(R.string.settings_ai_section),
             style = MaterialTheme.typography.titleMedium,
+        )
+
+        Text(
+            text = stringResource(R.string.settings_ai_hint),
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        val engineLabel =
+            when (engine) {
+                RefineEngine.ON_DEVICE -> stringResource(R.string.settings_ai_engine_on_device)
+                RefineEngine.CLOUD -> stringResource(R.string.settings_ai_engine_cloud)
+                RefineEngine.NONE -> stringResource(R.string.settings_ai_engine_none)
+                null -> stringResource(R.string.settings_ai_engine_checking)
+            }
+        Text(
+            text = stringResource(R.string.settings_ai_engine_status, engineLabel),
+            style = MaterialTheme.typography.bodyMedium,
         )
 
         OutlinedTextField(

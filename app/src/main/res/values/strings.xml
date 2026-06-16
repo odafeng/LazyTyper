@@ -9,9 +9,15 @@
     <string name="settings_mic">3. 授予麥克風權限（語音輸入）</string>
     <string name="settings_engine_status">輸入引擎狀態</string>
     <string name="settings_ai_section">AI 潤飾設定</string>
-    <string name="settings_ai_url">AI 後端網址</string>
+    <string name="settings_ai_hint">AI 整理優先使用「本機」引擎（免費、離線，由 Gemini Nano 提供）；僅在本機不支援時才改用下方雲端後端作為備援。</string>
+    <string name="settings_ai_engine_status">AI 引擎：%1$s</string>
+    <string name="settings_ai_engine_on_device">本機（免費）</string>
+    <string name="settings_ai_engine_cloud">雲端</string>
+    <string name="settings_ai_engine_none">不支援</string>
+    <string name="settings_ai_engine_checking">檢查中…</string>
+    <string name="settings_ai_url">AI 後端網址（雲端備援，選填）</string>
     <string name="settings_ai_token">APP Token</string>
     <string name="settings_ai_save">儲存 AI 設定</string>
     <string name="settings_ai_saved">已儲存</string>
-    <string name="settings_auto_polish">語音 AI 自動整理（每句呼叫 AI、約 US$0.0003；關閉則免費）</string>
+    <string name="settings_auto_polish">語音 AI 自動整理（本機免費；無本機時改用雲端，每句約 US$0.0003）</string>
 </resources>
