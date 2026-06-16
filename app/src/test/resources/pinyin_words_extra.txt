@@ -1925,3 +1925,8 @@ wong	㼯	1
 rua	挼	16
 hm	噷	764
 m	呣	4
+zenme	怎麼	8149
+zenmeyang	怎麼樣	810
+zenyang	怎樣	2819
+zen	怎	5000
+wuliao	無聊	30000

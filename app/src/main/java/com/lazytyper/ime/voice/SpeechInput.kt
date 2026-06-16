@@ -92,7 +92,8 @@ class SpeechInput(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, LOCALE_ZH_TW)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, LOCALE_ZH_TW)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            // Don't force offline: many devices have no offline zh-TW model, which makes
+            // recognition fail outright. Let the system pick the best available recogniser.
         }
 
     // Restart for the next utterance while the user is still dictating.
