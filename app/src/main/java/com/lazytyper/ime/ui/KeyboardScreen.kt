@@ -1,9 +1,10 @@
 package com.lazytyper.ime.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.keymap.BopomofoPinyin
 import com.lazytyper.ime.voice.VoiceUiState
@@ -32,18 +34,29 @@ fun KeyboardScreen(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
-    onRefine: (onDone: () -> Unit) -> Unit,
+    onSwitchKeyboard: () -> Unit,
     voiceState: VoiceUiState,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
     modifier: Modifier = Modifier,
+    clipboard: List<String> = emptyList(),
+    onPasteClip: (String) -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(InputMode.VOICE) }
     // The last-used Chinese sub-mode, so the shared Chinese segment resumes it from EN/VOICE.
     var chineseMode by remember { mutableStateOf(InputMode.PINYIN) }
     var overlay by remember { mutableStateOf(Overlay.NONE) }
 
-    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
+    // Opaque top-to-bottom gradient (both stops solid) gives the panel quiet depth without letting
+    // the app behind bleed through — a translucent panel reads as visually busy.
+    val panelBackground =
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.surface,
+                MaterialTheme.colorScheme.surfaceVariant,
+            ),
+        )
+    Box(modifier = modifier.fillMaxWidth().background(panelBackground)) {
         Column {
             ModeBar(
                 current = mode,
@@ -52,9 +65,10 @@ fun KeyboardScreen(
                     mode = it
                     if (it.isChinese) chineseMode = it
                 },
+                onSwitchKeyboard = onSwitchKeyboard,
             )
             when (overlay) {
-                Overlay.NONE -> {
+                Overlay.NONE ->
                     ModeBody(
                         mode = mode,
                         engine = engine,
@@ -62,16 +76,14 @@ fun KeyboardScreen(
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
-                        onRefine = onRefine,
+                        onEmoji = { overlay = Overlay.EMOJI },
+                        onPunctuationPanel = { overlay = Overlay.PUNCTUATION },
                         voiceState = voiceState,
                         onStartListening = onStartListening,
                         onStopListening = onStopListening,
+                        clipboard = clipboard,
+                        onPasteClip = onPasteClip,
                     )
-                    CornerEmojiKey(
-                        onEmoji = { overlay = Overlay.EMOJI },
-                        onPunctuation = { overlay = Overlay.PUNCTUATION },
-                    )
-                }
                 Overlay.EMOJI -> {
                     OverlayHeader(title = "Emoji")
                     EmojiPanel(
@@ -105,15 +117,23 @@ private fun ModeBody(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
-    onRefine: (onDone: () -> Unit) -> Unit,
+    onEmoji: () -> Unit,
+    onPunctuationPanel: () -> Unit,
     voiceState: VoiceUiState,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
+    clipboard: List<String>,
+    onPasteClip: (String) -> Unit,
 ) {
     when (mode) {
         InputMode.VOICE ->
             VoicePanel(
-                onRefine = onRefine,
+                onCommit = onCommit,
+                onBackspace = onBackspace,
+                onDeleteLine = onDeleteLine,
+                onEnter = onEnter,
+                onEmoji = onEmoji,
+                onPunctuationPanel = onPunctuationPanel,
                 voiceState = voiceState,
                 onStartListening = onStartListening,
                 onStopListening = onStopListening,
@@ -125,6 +145,8 @@ private fun ModeBody(
                 onBackspace = onBackspace,
                 onBackspaceLong = onDeleteLine,
                 onEnter = onEnter,
+                onEmoji = onEmoji,
+                onPunctuationPanel = onPunctuationPanel,
             )
         InputMode.PINYIN ->
             PinyinPanel(
@@ -133,6 +155,10 @@ private fun ModeBody(
                 onBackspace = onBackspace,
                 onDeleteLine = onDeleteLine,
                 onEnter = onEnter,
+                onEmoji = onEmoji,
+                onPunctuationPanel = onPunctuationPanel,
+                clipboard = clipboard,
+                onPasteClip = onPasteClip,
             )
         InputMode.ZHUYIN ->
             ZhuyinPanel(
@@ -141,6 +167,10 @@ private fun ModeBody(
                 onBackspace = onBackspace,
                 onDeleteLine = onDeleteLine,
                 onEnter = onEnter,
+                onEmoji = onEmoji,
+                onPunctuationPanel = onPunctuationPanel,
+                clipboard = clipboard,
+                onPasteClip = onPasteClip,
             )
     }
 }
@@ -152,6 +182,10 @@ private fun PinyinPanel(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
+    onEmoji: () -> Unit,
+    onPunctuationPanel: () -> Unit,
+    clipboard: List<String>,
+    onPasteClip: (String) -> Unit,
 ) {
     var tick by remember { mutableIntStateOf(0) }
     var shift by remember { mutableStateOf(ShiftState.OFF) }
@@ -170,6 +204,8 @@ private fun PinyinPanel(
                 if (text.isNotEmpty()) onCommit(text)
                 tick++
             },
+            clipboard = clipboard,
+            onPasteClip = onPasteClip,
         )
         PinyinKeyboard(
             onKey = { ascii ->
@@ -244,6 +280,8 @@ private fun PinyinPanel(
             shiftState = shift,
             onShiftTap = { shift = if (shift == ShiftState.OFF) ShiftState.ONCE else ShiftState.OFF },
             onShiftLong = { shift = if (shift == ShiftState.LOCKED) ShiftState.OFF else ShiftState.LOCKED },
+            onEmoji = onEmoji,
+            onPunctuationPanel = onPunctuationPanel,
         )
     }
 }
@@ -264,6 +302,10 @@ private fun ZhuyinPanel(
     onBackspace: () -> Unit,
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
+    onEmoji: () -> Unit,
+    onPunctuationPanel: () -> Unit,
+    clipboard: List<String>,
+    onPasteClip: (String) -> Unit,
 ) {
     var tick by remember { mutableIntStateOf(0) }
     var bopomofo by remember { mutableStateOf("") }
@@ -289,6 +331,8 @@ private fun ZhuyinPanel(
                 }
                 tick++
             },
+            clipboard = clipboard,
+            onPasteClip = onPasteClip,
         )
         ZhuyinKeyboard(
             onSymbol = { symbol ->
@@ -350,6 +394,8 @@ private fun ZhuyinPanel(
                 }
                 tick++
             },
+            onEmoji = onEmoji,
+            onPunctuationPanel = onPunctuationPanel,
         )
     }
 }

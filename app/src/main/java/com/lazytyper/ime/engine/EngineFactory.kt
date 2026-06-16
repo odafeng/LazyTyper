@@ -20,6 +20,9 @@ object EngineFactory {
     private const val SYLLABLES_ASSET = "pinyin_syllables.txt"
     private const val WORDS_ASSET = "pinyin_words.txt"
     private const val WORDS_EXTRA_ASSET = "pinyin_words_extra.txt"
+    private const val UNIGRAMS_ASSET = "pinyin_unigrams.txt"
+    private const val BIGRAMS_ASSET = "pinyin_bigrams.txt"
+    private const val SHORTCUTS_ASSET = "pinyin_shortcuts.txt"
 
     fun create(context: Context): ImeEngine {
         val dataDir = chewingDataDir(context)
@@ -35,11 +38,35 @@ object EngineFactory {
                 runCatching {
                     context.assets.open(WORDS_EXTRA_ASSET).bufferedReader().use { it.readText() }
                 }.getOrDefault("")
-            PinyinEngine(PinyinDictionary.fromAssets(syllables, words, extra))
+            val unigrams = readOptionalAsset(context, UNIGRAMS_ASSET)
+            val bigrams = readOptionalAsset(context, BIGRAMS_ASSET)
+            val shortcuts = readOptionalAsset(context, SHORTCUTS_ASSET)
+            val userLexicon = UserLexicon(context)
+            PinyinEngine(
+                PinyinDictionary.fromAssets(
+                    syllables,
+                    words,
+                    extra,
+                    unigramsText = unigrams,
+                    bigramsText = bigrams,
+                    shortcutsText = shortcuts,
+                    userBoost = userLexicon::boost,
+                ),
+                onWordCommitted = userLexicon::record,
+            )
         } catch (e: java.io.IOException) {
             Log.w(TAG, "pinyin dictionary assets missing; falling back to stub", e)
             null
         }
+
+    // Optional n-gram assets: absent on a stripped build just means no contextual re-ranking.
+    private fun readOptionalAsset(
+        context: Context,
+        name: String,
+    ): String =
+        runCatching {
+            context.assets.open(name).bufferedReader().use { it.readText() }
+        }.getOrDefault("")
 
     private fun chewingDataDir(context: Context): File = File(context.filesDir, "chewing").apply { mkdirs() }
 }

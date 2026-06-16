@@ -9,7 +9,15 @@ package com.lazytyper.ime.voice
  * buildConfigField) so no secret is hard-coded here.
  */
 interface TextRefiner {
-    suspend fun refine(raw: String): String
+    /**
+     * Clean [raw]. [contextBefore] is the text already in the field just before the cursor (may be
+     * empty); a refiner MAY use it to match tone/register and avoid repeating a salutation, but must
+     * still only return the cleaned [raw] — never echo the context.
+     */
+    suspend fun refine(
+        raw: String,
+        contextBefore: String = "",
+    ): String
 }
 
 /**
@@ -17,5 +25,8 @@ interface TextRefiner {
  * network call.
  */
 object NoOpTextRefiner : TextRefiner {
-    override suspend fun refine(raw: String): String = raw
+    override suspend fun refine(
+        raw: String,
+        contextBefore: String,
+    ): String = raw
 }

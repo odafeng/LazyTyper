@@ -334,13 +334,11 @@ dao	陶	18
 dao	濤	2
 dao	忑	1
 dao	敦	1
-de	地	160541
 de	底	1167
 de	登	509
 dei	嘚	1
 deng	澄	103
 deng	橙	81
-di	的	53137
 di	提	1703
 di	題	944
 di	約	688
@@ -378,7 +376,6 @@ dou	剅	341
 dou	瀆	40
 dou	鈄	14
 dou	吋	10
-du	都	202780
 du	土	1426
 du	頓	434
 du	塗	241
@@ -455,7 +452,6 @@ feng	方	65
 feng	埄	10
 feng	逄	3
 feng	蚌	2
-fou	不	60055
 fou	炰	34
 fu	不	9008
 fu	市	6690
@@ -593,7 +589,6 @@ hong	共	3832
 hong	港	892
 hong	汪	219
 hou	腄	2
-hu	和	92635
 hu	核	704
 hu	戲	508
 hu	許	486
@@ -837,7 +832,6 @@ lian	孌	22
 lian	攣	11
 liang	倆	418
 liang	閬	124
-liao	了	147272
 liao	勞	184
 liao	佬	61
 liao	樂	4
@@ -1410,7 +1404,6 @@ tao	叨	36
 te	式	2156
 te	職	1006
 te	貸	130
-ti	是	132831
 ti	弟	536
 ti	棣	519
 ti	躍	458
@@ -1467,7 +1460,6 @@ tun	憞	1
 tun	敦	1
 tun	汭	1
 tun	肫	1
-tuo	他	66889
 tuo	它	10144
 tuo	池	214
 tuo	蛇	60
@@ -1488,7 +1480,6 @@ wang	皇	640
 wang	方	329
 wang	匡	51
 wang	芒	16
-wei	有	70627
 wei	立	1389
 wei	倭	58
 wei	崴	10
@@ -1668,7 +1659,6 @@ ye	斜	14
 ye	荼	3
 ye	殕	2
 ye	聶	1
-yi	也	51308
 yi	它	1521
 yi	印	576
 yi	尾	483
@@ -1930,3 +1920,5 @@ zenmeyang	怎麼樣	810
 zenyang	怎樣	2819
 zen	怎	5000
 wuliao	無聊	30000
+haibucuo	還不錯	3000
+haibuzhidao	還不知道	5000

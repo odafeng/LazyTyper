@@ -31,6 +31,7 @@ fun ModeBar(
     current: InputMode,
     chineseMode: InputMode,
     onSelect: (InputMode) -> Unit,
+    onSwitchKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -38,11 +39,24 @@ fun ModeBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = "LazyTyper",
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // ⌨ opens the system keyboard picker to switch to another installed keyboard.
+            Text(
+                text = "⌨",
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onSwitchKeyboard)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Text(
+                text = "LazyTyper",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Row(
             modifier =
                 Modifier
@@ -91,7 +105,7 @@ private fun Segment(
         fontSize = 14.sp,
         color =
             if (selected) {
-                MaterialTheme.colorScheme.onPrimary
+                MaterialTheme.colorScheme.onTertiary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
@@ -100,7 +114,7 @@ private fun Segment(
                 .clip(RoundedCornerShape(16.dp))
                 .background(
                     if (selected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.tertiary
                     } else {
                         MaterialTheme.colorScheme.surface
                     },

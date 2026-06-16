@@ -12,7 +12,55 @@ class PinyinDictionaryTest {
             loadAsset("pinyin_syllables.txt"),
             loadAsset("pinyin_words.txt"),
             loadAsset("pinyin_words_extra.txt"),
+            unigramsText = loadAsset("pinyin_unigrams.txt"),
+            bigramsText = loadAsset("pinyin_bigrams.txt"),
+            shortcutsText = loadAsset("pinyin_shortcuts.txt"),
         )
+
+    @Test
+    fun `custom shortcut leads the candidate bar`() {
+        // Personal-name / phrase shortcuts: the exact key must surface its word as candidate 0.
+        assertEquals("黃士峯", dict.decodeCandidates("hsf").first())
+        assertEquals("士峯", dict.decodeCandidates("shif").first())
+        assertEquals("士峯", dict.decodeCandidates("sf").first())
+        assertEquals("高榮", dict.decodeCandidates("gr").first())
+        // A non-shortcut buffer is unaffected (no shortcut leakage into ordinary decoding).
+        assertEquals("你好", dict.decodeCandidates("nihao").first())
+    }
+
+    @Test
+    fun `fuzzy 平翹舌 surfaces the intended word as a reachable candidate`() {
+        // zongguo (z for zh) should still reach 中國; zhongguo stays the precise reading.
+        assertTrue("zongguo should reach 中國", dict.decodeCandidates("zongguo").contains("中國"))
+        // si/shi confusion: sengyin -> 聲音 reachable from the s->sh swap.
+        assertTrue("sengyin should reach 聲音", dict.decodeCandidates("sengyin").contains("聲音"))
+    }
+
+    @Test
+    fun `fuzzy 前後鼻音 surfaces the intended word as a reachable candidate`() {
+        // qin (missing the g) should reach 請 via in->ing.
+        assertTrue("qin should reach 請", dict.decodeCandidates("qin").contains("請"))
+    }
+
+    @Test
+    fun `qwerty typo is rescued by a full-cover correction`() {
+        // shihian is shijian with j mistyped as the adjacent h. The corrections surface shijian's
+        // homophones first, fully converted (no "時hian" latin leak), and 時間 must be reachable.
+        val cands = dict.decodeCandidates("shihian")
+        assertTrue("candidate 0 of $cands must be fully converted", cands.first().none { it in 'a'..'z' })
+        assertTrue("expected 事件 (the shijian decode) in ${cands.take(6)}", cands.take(6).contains("事件"))
+        assertTrue("expected 時間 reachable in $cands", cands.contains("時間"))
+    }
+
+    @Test
+    fun `fuzzy and typo do not regress precise decodes`() {
+        assertEquals("你好", dict.decode("nihao"))
+        assertEquals("中國", dict.decodeCandidates("zhongguo").first())
+        assertEquals("希望", dict.decodeCandidates("xiw").first())
+        assertEquals("怎麼", dict.decodeCandidates("zenm").first())
+        assertTrue(dict.decodeCandidates("shuowsm").contains("說我什麼"))
+        assertEquals("還不知道", dict.decodeCandidates("hbzd").first())
+    }
 
     @Test
     fun `known syllables resolve, unknown ones do not`() {
@@ -204,6 +252,93 @@ class PinyinDictionaryTest {
         // Whichever leads must be a real fully-converted word, never the rare 呣 interjection combo.
         assertTrue("candidate 0 of $ganm must be a real word", ganm.first().none { it in 'a'..'z' })
         assertFalse("呣 must not appear in the leading candidate", ganm.first().contains('呣'))
+    }
+
+    @Test
+    fun `a bare d initial leads with 的`() {
+        // 的 is the most frequent de-reading; a single "d" should surface it first.
+        assertEquals("的", dict.decodeCandidates("d").first())
+        // and the full "de" must lead with 的, not the formerly-inflated 地.
+        assertEquals("的", dict.decodeCandidates("de").first())
+    }
+
+    @Test
+    fun `corrupt wrong-reading entries are gone`() {
+        // 是 is only "shi" — typing "ti" must never surface 是; likewise 有 is "you", not "wei".
+        assertFalse("ti must not yield 是", dict.decodeCandidates("ti").contains("是"))
+        assertFalse("wei must not yield 有", dict.decodeCandidates("wei").contains("有"))
+    }
+
+    @Test
+    fun `a run of h is laughter`() {
+        assertEquals("哈哈", dict.decodeCandidates("hh").first())
+        assertEquals("哈哈哈", dict.decodeCandidates("hhh").first())
+        assertEquals("哈哈哈哈哈哈", dict.decodeCandidates("hhhhhh").first())
+    }
+
+    @Test
+    fun `a bare m or n initial never leads with the rare interjection`() {
+        // Typing just "m" / "n" fully decodes to the rare bare interjection (呣 / 嗯), but the
+        // user means a word/char with that initial, so the interjection must not be candidate 0.
+        val m = dict.decodeCandidates("m")
+        assertNotEquals("呣 must not be candidate 0 of $m", "呣", m.first())
+        assertTrue("candidate 0 of $m must be a real char/word", m.first().none { it in 'a'..'z' })
+        val n = dict.decodeCandidates("n")
+        assertNotEquals("嗯 should not be candidate 0 of $n", "嗯", n.first())
+    }
+
+    @Test
+    fun `user boost floats a learned word above the contextual default`() {
+        // Normally yidianshijian -> 一點時間 (bigram). If the user keeps picking 事件, the learned
+        // boost must float it back up so the keyboard adapts to that habit.
+        val learned =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                loadAsset("pinyin_words_extra.txt"),
+                unigramsText = loadAsset("pinyin_unigrams.txt"),
+                bigramsText = loadAsset("pinyin_bigrams.txt"),
+                userBoost = { if (it == "事件") 10.0 else 0.0 },
+            )
+        assertEquals("一點事件", learned.decodeCandidates("yidianshijian").first())
+    }
+
+    @Test
+    fun `bigram re-ranks a long full-pinyin sentence by context`() {
+        // 一點時間: 時間 and 事件 share the key "shijian"; only context (after 一點) picks 時間.
+        assertEquals("一點時間", dict.decodeCandidates("yidianshijian").first())
+    }
+
+    @Test
+    fun `pure initials compose a known phrase`() {
+        // hbzd = 還+不+知+道 initials; the 4-syllable phrase must lead the composition.
+        assertEquals("還不知道", dict.decodeCandidates("hbzd").first())
+    }
+
+    @Test
+    fun `bigram context steers the trailing-initial continuation`() {
+        // jue|de + trailing initial n: 覺得 is a word and 你(n-) follows it strongly in the corpus,
+        // so the contextual beam should surface 覺得你 as a clean fully-converted prediction.
+        val cands = dict.decodeCandidates("juedn")
+        assertTrue("expected 覺得你 in $cands", cands.contains("覺得你"))
+        assertTrue("top of $cands should start with 覺得", cands.first().startsWith("覺得"))
+        assertTrue("top of $cands should be fully converted", cands.first().none { it in 'a'..'z' })
+    }
+
+    @Test
+    fun `haibuc leads with the common phrase 還不錯`() {
+        // hai+bu+(c initial of cuo): the common phrase 還不錯 must beat the unigram-greedy 海不錯.
+        assertEquals("還不錯", dict.decodeCandidates("haibuc").first())
+    }
+
+    @Test
+    fun `whole-buffer word homophones lead the alternatives`() {
+        // "jiqi" has many readings; 機器 is a genuine 2-syllable word and must be easily reachable
+        // (near the front), not buried below single-char steering combos like 機起.
+        val jiqi = dict.decodeCandidates("jiqi")
+        val idx = jiqi.indexOf("機器")
+        assertTrue("機器 missing from $jiqi", idx >= 0)
+        assertTrue("機器 buried too deep at $idx in $jiqi", idx <= 6)
     }
 
     @Test

@@ -1,10 +1,12 @@
 package com.lazytyper.ime
 
+import android.content.ClipboardManager
 import android.inputmethodservice.InputMethodService
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
-import android.view.inputmethod.ExtractedTextRequest
-import android.widget.Toast
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -19,14 +21,15 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.lazytyper.ime.config.AppConfig
+import com.lazytyper.ime.engine.ClipboardHistory
 import com.lazytyper.ime.engine.EngineFactory
+import com.lazytyper.ime.engine.SimplifiedToTraditional
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
+import com.lazytyper.ime.voice.DeepgramVoiceInput
 import com.lazytyper.ime.voice.HttpTextRefiner
-import com.lazytyper.ime.voice.OnDeviceRefiner
 import com.lazytyper.ime.voice.RefineError
-import com.lazytyper.ime.voice.RefinerProvider
-import com.lazytyper.ime.voice.SpeechInput
+import com.lazytyper.ime.voice.VoiceCommand
 import com.lazytyper.ime.voice.VoiceUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,25 +59,28 @@ class LazyTyperService :
 
     private val engine by lazy { EngineFactory.create(this) }
     private val appConfig by lazy { AppConfig(this) }
+    private val clipboardHistory by lazy { ClipboardHistory(this) }
 
-    // On-device GenAI refiner (free/offline). Closed in onDestroy.
-    private val onDeviceRefiner by lazy { OnDeviceRefiner(this) }
+    // One shared OkHttp client so the TCP+TLS connection to the backend is kept alive (pooled)
+    // across utterances — every voice commit reuses it instead of paying a fresh handshake to the
+    // US-hosted backend each time, which is the bulk of the post-stop latency.
+    private val httpClient by lazy { HttpTextRefiner.defaultClient() }
 
-    /**
-     * Builds a [RefinerProvider] fresh per call so it reads the latest cloud config: on-device
-     * GenAI first (free), else the user's cloud backend if configured, else none.
-     */
-    private fun refinerProvider(): RefinerProvider =
-        RefinerProvider(
-            onDevice = onDeviceRefiner,
-            cloud = if (appConfig.isConfigured) HttpTextRefiner(appConfig.backendUrl, appConfig.appToken) else null,
-            cloudConfigured = appConfig.isConfigured,
-        )
+    // On-device 簡→繁, so the instantly-committed raw transcript is already Traditional (no 简→繁 flip
+    // while the cloud refinement is in flight). Falls back to identity if the asset is missing.
+    private val s2t by lazy {
+        runCatching {
+            assets.open("s2t.txt").bufferedReader().use { SimplifiedToTraditional.fromAsset(it.readText()) }
+        }.getOrDefault(SimplifiedToTraditional.IDENTITY)
+    }
+
+    // Compose-observable recent clipboard entries, refreshed when the keyboard gains focus.
+    private val clipboardState = mutableStateOf<List<String>>(emptyList())
 
     // IME-scoped scope for the network refine action; cancelled in onDestroy.
     private val imeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    // Compose-observable voice session state, updated by SpeechInput's main-thread callbacks.
+    // Compose-observable voice session state, updated by WhisperVoiceInput's main-thread callbacks.
     private val voiceState =
         VoiceUiState(
             listening = mutableStateOf(false),
@@ -82,20 +88,24 @@ class LazyTyperService :
             status = mutableStateOf("點擊麥克風開始說話"),
         )
 
-    // On-device SpeechRecognizer controller. Created lazily because it needs a Context and
-    // is only used in VOICE mode; recogniser callbacks run on the main thread.
-    private val speechInput by lazy {
-        SpeechInput(
+    // Real-time Deepgram streaming dictation. No live on-screen transcript (the pulsing red mic is
+    // the cue); only the Claude-cleaned final text is committed to the field (onFinal).
+    private val deepgramInput by lazy {
+        DeepgramVoiceInput(
             context = this,
-            onPartial = { voiceState.partial.value = it },
-            onFinal = ::onFinalTranscript,
+            scope = imeScope,
+            config = appConfig,
+            onFinal = ::refineAndCommit,
             onState = { listening, status ->
                 voiceState.listening.value = listening
                 voiceState.status.value = status
-                if (!listening) voiceState.partial.value = ""
             },
         )
     }
+
+    // The text before the cursor captured when dictation starts, so the refiner sees the context
+    // that preceded this utterance (not the live transcript we are about to compose into the field).
+    private var voiceContextBefore = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -126,113 +136,157 @@ class LazyTyperService :
                         onBackspace = ::deleteBeforeCursor,
                         onDeleteLine = ::deleteCurrentLine,
                         onEnter = ::sendEnter,
-                        onRefine = ::refineCurrentField,
+                        onSwitchKeyboard = ::showKeyboardPicker,
                         voiceState = voiceState,
-                        onStartListening = { speechInput.start() },
-                        onStopListening = { speechInput.stop() },
+                        onStartListening = ::startListening,
+                        onStopListening = { deepgramInput.stop() },
+                        clipboard = clipboardState.value,
+                        onPasteClip = ::commit,
                     )
                 }
             }
         }
     }
 
+    override fun onStartInputView(
+        info: EditorInfo?,
+        restarting: Boolean,
+    ) {
+        super.onStartInputView(info, restarting)
+        // The IME may read the clipboard while it holds focus; snapshot it for the candidate bar.
+        captureClipboard()
+    }
+
+    private fun captureClipboard() {
+        val manager = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip =
+            manager?.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(this)
+                ?.toString()
+        if (!clip.isNullOrBlank()) clipboardHistory.add(clip)
+        // Only offer clipboard chips in a still-empty field; the moment there is any text they would
+        // just be clutter, so an existing-text field starts with none.
+        clipboardState.value = if (isFieldEmpty()) clipboardHistory.items() else emptyList()
+    }
+
+    private fun isFieldEmpty(): Boolean {
+        val ic = currentInputConnection ?: return false
+        return ic.getTextBeforeCursor(1, 0).isNullOrEmpty() && ic.getTextAfterCursor(1, 0).isNullOrEmpty()
+    }
+
     private fun commit(text: String) {
         currentInputConnection?.commitText(text, 1)
+        // Once anything reaches the field, drop the clipboard chips for this session so they don't
+        // linger or pop back when the compose buffer next empties.
+        if (clipboardState.value.isNotEmpty()) clipboardState.value = emptyList()
     }
 
     /**
-     * A FINAL on-device transcript. By default (auto-polish OFF) the raw text is committed
-     * directly. When auto-polish is ON, the transcript is routed through [refinerProvider]:
-     * on-device GenAI first (free/offline), else the cloud backend if configured. If no
-     * engine is usable, or any refine fails, we fall back to committing the raw transcript
-     * so dictation never silently drops text.
+     * A finished raw voice transcript from Deepgram. Typeless-style, it's cleaned by the cloud AI
+     * (Claude) before anything reaches the field — fillers removed, smart punctuation, Traditional
+     * Chinese. On any failure we commit the RAW transcript (never an error string) so text is never
+     * silently dropped.
      */
-    private fun onFinalTranscript(raw: String) {
+    private fun startListening() {
+        // Snapshot the field's existing text before dictation, so the refiner sees the prior context.
+        voiceContextBefore = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString().orEmpty()
+        // Wake the refine function now so it's hot by the time the user stops talking (no cold start).
+        if (appConfig.isConfigured) HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient).warm()
+        deepgramInput.start()
+    }
+
+    /**
+     * A finished raw voice transcript from Deepgram. Nothing is shown on screen while recognising
+     * (the pulsing mic is the only cue); only the finished, Claude-cleaned text is committed once it
+     * is ready. On any failure we commit the on-device Traditional conversion of the raw transcript
+     * (never an error string) so text is never silently dropped.
+     */
+    private fun refineAndCommit(raw: String) {
         if (raw.isEmpty()) return
-        if (!appConfig.autoPolish) {
-            commit(raw)
+        // A spoken editing command ("刪掉最後一句", "換行", "句號") edits the field instead of being
+        // typed; only whole-utterance matches qualify, so ordinary dictation is unaffected.
+        VoiceCommand.parse(raw)?.let {
+            runVoiceCommand(it)
             return
         }
+        val converted = s2t.convert(raw) // Traditional fallback if the cloud refine is off/fails
+        val cloud =
+            if (appConfig.isConfigured) {
+                HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient)
+            } else {
+                null
+            }
+        if (cloud == null) {
+            commit(converted)
+            return
+        }
+        // Wait for the cloud cleanup, then commit the finished text in one go. The mic is already
+        // off, so show "整理中…" as the cue until the cleaned text lands.
+        voiceState.status.value = STATUS_REFINING
         imeScope.launch {
             val text =
                 try {
-                    refinerProvider().resolve()?.second?.refine(raw) ?: raw
+                    cloud.refine(raw, voiceContextBefore)
                 } catch (e: RefineError) {
-                    toast(e.message ?: "AI 整理失敗，已輸入原始文字")
-                    raw
+                    Log.w(TAG, "AI refine failed, committing raw transcript", e)
+                    converted
                 }
             commit(text)
+            voiceState.status.value = STATUS_READY
         }
     }
 
-    /**
-     * "AI 潤飾": read the whole current field and replace it with the refined result, routed
-     * through [refinerProvider] — on-device GenAI first (free/offline), else the cloud backend
-     * if configured, else surface "此裝置無法使用 AI 整理". [onDone] always fires so the panel
-     * can clear its "整理中…" state. Degrades gracefully — errors surface a Toast and leave the
-     * text untouched.
-     */
-    private fun refineCurrentField(onDone: () -> Unit) {
-        val ic = currentInputConnection
-        val current = ic?.let { readFieldText(it) }.orEmpty()
-        if (current.isEmpty()) {
-            toast("沒有可潤飾的文字")
-            onDone()
-            return
-        }
-
-        imeScope.launch {
-            try {
-                val engine = refinerProvider().resolve()
-                if (engine == null) {
-                    toast(RefineError.DeviceUnsupported().message ?: "此裝置無法使用 AI 整理")
-                    return@launch
-                }
-                replaceFieldText(engine.second.refine(current))
-            } catch (e: RefineError) {
-                toast(e.message ?: "AI 潤飾失敗")
-            } finally {
-                onDone()
-            }
-        }
-    }
-
-    // Read the entire field, preferring getExtractedText; fall back to before+after cursor.
-    private fun readFieldText(ic: android.view.inputmethod.InputConnection): String {
-        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
-        if (extracted?.text != null) return extracted.text.toString()
-        val before = ic.getTextBeforeCursor(MAX_FIELD_SCAN, 0) ?: ""
-        val after = ic.getTextAfterCursor(MAX_FIELD_SCAN, 0) ?: ""
-        return before.toString() + after.toString()
-    }
-
-    // Replace the whole field: clear surrounding text around the cursor, then commit anew.
-    private fun replaceFieldText(text: String) {
+    // Execute a spoken editing command on the current field.
+    private fun runVoiceCommand(cmd: VoiceCommand) {
         val ic = currentInputConnection ?: return
-        ic.beginBatchEdit()
-        ic.finishComposingText()
-        val before = ic.getTextBeforeCursor(MAX_FIELD_SCAN, 0)?.length ?: 0
-        val after = ic.getTextAfterCursor(MAX_FIELD_SCAN, 0)?.length ?: 0
-        ic.deleteSurroundingText(before, after)
-        ic.commitText(text, 1)
-        ic.endBatchEdit()
-    }
-
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        when (cmd) {
+            VoiceCommand.DeleteChar -> ic.deleteSurroundingText(1, 0)
+            VoiceCommand.Newline -> ic.commitText("\n", 1)
+            VoiceCommand.ClearAll -> {
+                val before = ic.getTextBeforeCursor(MAX_LINE_SCAN, 0)?.length ?: 0
+                val after = ic.getTextAfterCursor(MAX_LINE_SCAN, 0)?.length ?: 0
+                ic.deleteSurroundingText(before, after)
+            }
+            VoiceCommand.DeleteLastSentence -> {
+                val before = ic.getTextBeforeCursor(MAX_LINE_SCAN, 0)?.toString().orEmpty()
+                val count = VoiceCommand.lastSentenceDeleteCount(before)
+                if (count > 0) ic.deleteSurroundingText(count, 0)
+            }
+            is VoiceCommand.InsertText -> ic.commitText(cmd.text, 1)
+        }
     }
 
     private fun deleteBeforeCursor() {
-        currentInputConnection?.deleteSurroundingText(1, 0)
+        val ic = currentInputConnection ?: return
+        // With a selection (e.g. select-all), delete the SELECTION; deleteSurroundingText would
+        // ignore it and only nibble the char before the selection start. Otherwise delete one back.
+        if (deleteSelectionIfAny(ic)) return
+        ic.deleteSurroundingText(1, 0)
     }
 
-    // Long-press backspace: delete from the cursor back to the start of the current line.
+    // Long-press backspace: delete the selection if any, else from the cursor back to the line start.
     private fun deleteCurrentLine() {
         val ic = currentInputConnection ?: return
+        if (deleteSelectionIfAny(ic)) return
         val before = ic.getTextBeforeCursor(MAX_LINE_SCAN, 0) ?: return
         val lastNewline = before.lastIndexOf('\n')
         val count = if (lastNewline >= 0) before.length - lastNewline - 1 else before.length
         ic.deleteSurroundingText(if (count > 0) count else 1, 0)
+    }
+
+    /** If text is selected, replace it with nothing (deletes the selection) and return true. */
+    private fun deleteSelectionIfAny(ic: android.view.inputmethod.InputConnection): Boolean {
+        val selected = ic.getSelectedText(0)
+        if (selected.isNullOrEmpty()) return false
+        ic.commitText("", 1)
+        return true
+    }
+
+    // Open the system "choose input method" dialog so the user can switch to another keyboard.
+    private fun showKeyboardPicker() {
+        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)?.showInputMethodPicker()
     }
 
     // Send a real Enter key so the target field decides newline vs. submit action.
@@ -245,13 +299,12 @@ class LazyTyperService :
     override fun onFinishInput() {
         super.onFinishInput()
         engine.reset()
-        // Stop dictation when the user leaves the field; releases the mic + recogniser.
-        speechInput.stop()
+        // Stop dictation when the user leaves the field; releases the mic.
+        deepgramInput.stop()
     }
 
     override fun onDestroy() {
-        speechInput.release()
-        onDeviceRefiner.close()
+        deepgramInput.release()
         imeScope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
@@ -259,7 +312,10 @@ class LazyTyperService :
     }
 
     private companion object {
+        const val TAG = "LazyTyperService"
         const val MAX_LINE_SCAN = 1000
-        const val MAX_FIELD_SCAN = 100_000
+        const val CONTEXT_CHARS = 200 // text-before-cursor sent to the cloud refiner for tone matching
+        const val STATUS_REFINING = "AI 整理中…" // shown after stop while waiting for the cloud cleanup
+        const val STATUS_READY = "點擊麥克風開始說話" // idle prompt once the cleaned text is committed
     }
 }

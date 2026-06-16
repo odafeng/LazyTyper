@@ -82,7 +82,10 @@ class OnDeviceRefiner(
      * [RefineError.DeviceUnsupported] if the feature is unavailable or the model produced no
      * output — the provider catches this and falls back to cloud.
      */
-    override suspend fun refine(raw: String): String {
+    override suspend fun refine(
+        raw: String,
+        contextBefore: String,
+    ): String {
         if (raw.isEmpty()) return raw
         try {
             when (rewriter.checkFeatureStatus().await()) {

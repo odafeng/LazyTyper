@@ -2,10 +2,13 @@ package com.lazytyper.ime.voice
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -42,12 +45,19 @@ class HttpTextRefiner(
     private val token: String,
     private val client: OkHttpClient = defaultClient(),
 ) : TextRefiner {
-    override suspend fun refine(raw: String): String {
+    override suspend fun refine(
+        raw: String,
+        contextBefore: String,
+    ): String {
         if (backendUrl.isEmpty() || token.isEmpty()) throw RefineError.NotConfigured
         if (raw.isEmpty()) return raw
 
         val url = backendUrl.trimEnd('/') + "/api/refine"
-        val payload = JSONObject().put("text", raw).toString()
+        val payload =
+            JSONObject()
+                .put("text", raw)
+                .apply { if (contextBefore.isNotBlank()) put("context", contextBefore) }
+                .toString()
         val request =
             Request.Builder()
                 .url(url)
@@ -68,6 +78,32 @@ class HttpTextRefiner(
                 throw RefineError.Network(e.message ?: "網路錯誤", e)
             }
         }
+    }
+
+    /**
+     * Fire-and-forget GET to `/api/refine` to wake the (possibly cold) serverless function before
+     * the latency-sensitive refine POST. Called when dictation starts; failures are ignored.
+     */
+    fun warm() {
+        if (backendUrl.isEmpty()) return
+        val request =
+            Request.Builder()
+                .url(backendUrl.trimEnd('/') + "/api/refine")
+                .get()
+                .build()
+        client.newCall(request).enqueue(
+            object : Callback {
+                override fun onFailure(
+                    call: Call,
+                    e: IOException,
+                ) = Unit
+
+                override fun onResponse(
+                    call: Call,
+                    response: Response,
+                ) = response.close()
+            },
+        )
     }
 
     companion object {

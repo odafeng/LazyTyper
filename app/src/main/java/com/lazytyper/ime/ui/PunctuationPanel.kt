@@ -112,12 +112,14 @@ private fun PunctuationGrid(
             Box(
                 modifier =
                     Modifier
+                        .padding(3.dp)
                         .height(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surface)
                         .clickable { onTap(mark) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = mark, fontSize = 24.sp)
+                Text(text = mark, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }

@@ -2,17 +2,12 @@ package com.lazytyper.ime.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,13 +36,15 @@ fun PinyinKeyboard(
     shiftState: ShiftState,
     onShiftTap: () -> Unit,
     onShiftLong: () -> Unit,
+    onEmoji: () -> Unit,
+    onPunctuationPanel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val upper = shiftState != ShiftState.OFF
     val letterRows = PinyinKeymap.rows
     Column(
-        modifier = modifier.fillMaxWidth().padding(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.fillMaxWidth().padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         KeyRow(row = DIGITS, onKey = onDigit, uppercase = false)
         letterRows.dropLast(1).forEach { row ->
@@ -67,6 +64,8 @@ fun PinyinKeyboard(
             onBackspace = onBackspace,
             onBackspaceLong = onBackspaceLong,
             onEnter = onEnter,
+            onEmoji = onEmoji,
+            onPunctuationPanel = onPunctuationPanel,
         )
     }
 }
@@ -79,7 +78,7 @@ private fun KeyRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         row.forEach { letter ->
             LetterKey(letter = letter, uppercase = uppercase, onKey = onKey)
@@ -98,7 +97,7 @@ private fun ShiftRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         LongPressKey(
             onClick = onShiftTap,
@@ -132,17 +131,8 @@ private fun RowScope.LetterKey(
     onKey: (Char) -> Unit,
 ) {
     val ch = if (uppercase) letter.uppercaseChar() else letter
-    OutlinedButton(
-        onClick = { onKey(ch) },
-        modifier = Modifier.weight(1f).height(44.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors =
-            ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-    ) {
-        Text(text = ch.toString(), fontSize = 18.sp)
+    KeyCap(onClick = { onKey(ch) }) {
+        Text(text = ch.toString(), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -153,21 +143,20 @@ private fun FunctionRow(
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
     onEnter: () -> Unit,
+    onEmoji: () -> Unit,
+    onPunctuationPanel: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.1f))
-        Button(
-            onClick = onSpace,
-            modifier = Modifier.weight(2.5f).height(48.dp),
-            contentPadding = PaddingValues(0.dp),
-        ) {
-            Text(text = "空格／選字", fontSize = 14.sp)
+        EmojiKey(onEmoji = onEmoji, onPunctuationPanel = onPunctuationPanel, weight = 1.0f)
+        PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
+        KeyCap(onClick = onSpace, weight = 2.0f, height = 52.dp, tone = KeyTone.ACTION) {
+            Text(text = "空格", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
-        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1.1f))
-        PunctuationKey(primary = "、", secondary = ".", onPunctuation = onPunctuation, modifier = Modifier.weight(1.1f))
+        PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
+        PunctuationKey(primary = "、", secondary = ".", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
         LongPressKey(
             onClick = onBackspace,
             onLongClick = onBackspaceLong,
@@ -176,12 +165,8 @@ private fun FunctionRow(
         ) {
             Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
-        Button(
-            onClick = onEnter,
-            modifier = Modifier.weight(1.4f).height(48.dp),
-            contentPadding = PaddingValues(0.dp),
-        ) {
-            Text(text = "換行", fontSize = 14.sp)
+        KeyCap(onClick = onEnter, weight = 1.4f, height = 52.dp, tone = KeyTone.ACTION) {
+            Text(text = "換行", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
     }
 }

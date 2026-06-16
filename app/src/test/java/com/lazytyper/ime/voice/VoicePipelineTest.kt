@@ -26,7 +26,10 @@ class VoicePipelineTest {
                         },
                     refiner =
                         object : TextRefiner {
-                            override suspend fun refine(raw: String) = raw.uppercase()
+                            override suspend fun refine(
+                                raw: String,
+                                contextBefore: String,
+                            ) = raw.uppercase()
                         },
                 )
             assertEquals("HELLO WORLD", pipeline.listen())
@@ -48,7 +51,10 @@ class VoicePipelineTest {
                         },
                     refiner =
                         object : TextRefiner {
-                            override suspend fun refine(raw: String): String {
+                            override suspend fun refine(
+                                raw: String,
+                                contextBefore: String,
+                            ): String {
                                 refined = true
                                 return raw
                             }

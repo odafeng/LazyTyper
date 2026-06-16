@@ -21,11 +21,55 @@ import kotlin.math.ln
 class PinyinDictionary(
     private val syllables: Set<String>,
     private val words: Map<String, List<Entry>>,
+    private val lm: LanguageModel = LanguageModel.EMPTY,
+    // On-device self-learning bonus for a Hanzi word the user often picks (added on top of the
+    // static score, only-boost). Defaults to none so the class stays Android-free + unit-testable.
+    private val userBoost: (String) -> Double = { 0.0 },
+    // Exact-key custom shortcuts (latin key -> ordered Hanzi candidates), e.g. hsf -> 黃士峯. When
+    // the whole buffer equals a key these lead the candidate bar verbatim, above every decode path.
+    private val shortcuts: Map<String, List<String>> = emptyMap(),
 ) {
     /** One Hanzi reading of a pinyin key together with its corpus frequency. */
     data class Entry(val hanzi: String, val freq: Long)
 
+    /**
+     * Word-level n-gram language model built from a Traditional-Chinese corpus (see
+     * `tools/bigram/`). [unigrams] are corpus word counts, [bigrams] are prev->next->count,
+     * and [tokenTotal] is the total token count, so the decoder can score how strongly a word
+     * follows the previous one (PMI) on top of the static dictionary frequency.
+     */
+    class LanguageModel(
+        val unigrams: Map<String, Long>,
+        val bigrams: Map<String, Map<String, Long>>,
+        tokenTotal: Long,
+    ) {
+        val lnTotal: Double = if (tokenTotal > 0) ln(tokenTotal.toDouble()) else 0.0
+
+        companion object {
+            val EMPTY = LanguageModel(emptyMap(), emptyMap(), 0)
+        }
+    }
+
     private val logTotal: Double = ln(words.values.sumOf { list -> list.sumOf { it.freq } }.toDouble())
+
+    /**
+     * Contextual bonus for emitting word [curr] right after [prev], added ON TOP of the static
+     * dictionary score so it can only PROMOTE a strongly-associated continuation (還->不錯 over
+     * 海->不錯), never demote — the clamp to [0, cap] keeps the base ranking intact when there is
+     * no/weak corpus evidence. The value is weighted pointwise mutual information:
+     * ln( count(prev,curr) * N / (uni(prev) * uni(curr)) ).
+     */
+    private fun bigramBonus(
+        prev: String,
+        curr: String,
+    ): Double {
+        val count = if (prev.isEmpty()) null else lm.bigrams[prev]?.get(curr)
+        val up = lm.unigrams[prev]
+        val uc = lm.unigrams[curr]
+        if (count == null || up == null || uc == null) return 0.0
+        val pmi = ln(count.toDouble()) + lm.lnTotal - ln(up.toDouble()) - ln(uc.toDouble())
+        return BIGRAM_WEIGHT * pmi.coerceIn(0.0, BIGRAM_PMI_CAP)
+    }
 
     /**
      * 首字母簡拼 (initials) index: for every multi-syllable word the concatenation of its
@@ -64,15 +108,22 @@ class PinyinDictionary(
      * interjections m->呣, n->嗯/唔, ng/hm/hng) are skipped so they never become the
      * representative char for an initial-letter token.
      */
-    private val bestByInitial: Map<Char, Entry> =
-        buildMap {
+    private val bestKByInitial: Map<Char, List<Entry>> =
+        buildMap<Char, MutableList<Entry>> {
             // Skip single-letter standalone syllables so a bare interjection never represents an
-            // initial; pick the globally most frequent reading among multi-letter syllables.
+            // initial; gather the best reading of every multi-letter syllable per leading letter.
             for (syllable in syllables.filter { it.length >= 2 }) {
                 val entry = words[syllable]?.firstOrNull() ?: continue
-                val current = this[syllable[0]]
-                if (current == null || entry.freq > current.freq) this[syllable[0]] = entry
+                getOrPut(syllable[0]) { mutableListOf() }.add(entry)
             }
+        }.mapValues { (_, list) ->
+            // De-dup repeated Hanzi (same char from different syllables), keep the top-K by freq so
+            // a bigram can pick a context-fitting initial char, not only the single most frequent.
+            list
+                .groupBy { it.hanzi }
+                .map { (_, dups) -> dups.maxByOrNull { it.freq }!! }
+                .sortedByDescending { it.freq }
+                .take(INITIAL_TOPK)
         }
 
     /** True when [syllable] is a known toneless pinyin reading. */
@@ -136,6 +187,18 @@ class PinyinDictionary(
         val out = LinkedHashSet<String>()
         val initials = if (buffer.length >= 2) initialsIndex[buffer].orEmpty() else emptyList()
 
+        // Exact-key custom shortcuts (hsf -> 黃士峯) win candidate 0, above every decode path.
+        shortcuts[buffer]?.forEach(out::add)
+
+        // Laughter shortcut led as candidate 0; the literal still follows below.
+        laughter(buffer)?.let(out::add)
+
+        // 鍵位手誤容錯: a long latin tail that cannot extend a syllable path usually means a typo
+        // (shihian -> shijian). Offer the full-cover qwerty-neighbour corrections high in the bar,
+        // since the precise decode here can only leak raw latin. Short tails are left to the mixed
+        // trailing-initial predictor (xiw -> 希望) below, so this never competes with that path.
+        typoCorrections(buffer, limit).forEach(out::add)
+
         // Trailing lone-initial WORD prediction (P1, mid-word): a final m/n was greedily eaten as
         // its OWN bare interjection syllable (m->呣, n->嗯), e.g. "zenm"=[zen,m], so the buffer
         // "fully decodes" yet the user means a word (zenm->怎麼, ganm->幹嘛). When the greedy path's
@@ -144,6 +207,8 @@ class PinyinDictionary(
         val loneHead = loneTrailingInitialHead(buffer, decodeSyllablePath(buffer))
         if (loneHead != null) MixedDecoder(loneHead, buffer.substring(loneHead.length)).predictInto(out, limit)
 
+        bareInterjection(buffer, out, limit)
+
         // Mixed full-pinyin + trailing-initials WORD prediction (P1): when the buffer ends in
         // an initial-letter remainder (e.g. "xiw"->希望, "jued"->覺得) the user means a word, so
         // the best-ranked mixed prediction LEADS as candidate 0; the literal whole-buffer decode
@@ -151,6 +216,8 @@ class PinyinDictionary(
         if (matchedLen > 0 && tail.isNotEmpty()) {
             MixedDecoder(buffer.substring(0, matchedLen), tail).predictInto(out, limit)
         }
+
+        if (matchedLen == 0) composeInitials(buffer, out, limit)
 
         // 首字母簡拼: when the buffer does NOT fully decode as pinyin (a latin tail remains)
         // but matches an initials word, that pure-initials intent leads; a fully-decoded
@@ -164,6 +231,11 @@ class PinyinDictionary(
             // available below the mixed prediction otherwise so committing it never surprises the
             // user and an in-progress fragment ("nihaoz"->你好z) is preserved.
             out.add(best.text + tail)
+            // 模糊音 (平翹舌 zh/z·ch/c·sh/s, 前後鼻音 in/ing·en/eng·an/ang): surface the readings the
+            // user MIGHT have meant under a swapped syllable (zongguo -> 中國, qin -> 請) right after
+            // candidate 0, ABOVE the long single-char homophone flood addLeadingAlternatives emits, so
+            // they stay reachable; candidate 0 (the literal reading) is never displaced.
+            fuzzyToneVariants(buffer, limit).forEach(out::add)
             addLeadingAlternatives(head, tail, out, limit)
         }
 
@@ -174,6 +246,44 @@ class PinyinDictionary(
 
         if (out.isEmpty()) out.add(buffer)
         return out.toList().take(limit)
+    }
+
+    /**
+     * A single bare m/n is itself a rare standalone interjection syllable (m->呣, n->嗯), so it
+     * "fully decodes" and the literal char would otherwise lead the bar. The user almost always
+     * means a word/char beginning with that initial, so surface initial-letter and prefix
+     * predictions FIRST; 呣/嗯 still appear, just demoted below them.
+     */
+    private fun bareInterjection(
+        buffer: String,
+        out: LinkedHashSet<String>,
+        limit: Int,
+    ) {
+        if (buffer == "m" || buffer == "n") {
+            MixedDecoder("", buffer).predictInto(out, limit)
+            addPrefixPredictions(buffer, out, limit)
+        }
+    }
+
+    /**
+     * Pure-initials phrase composition: when nothing decodes as full pinyin, treat the whole
+     * buffer as initial-letter tokens and let the bigram beam compose a phrase across word
+     * boundaries — hbzd -> 還不知道 (還不 + 知道), beyond what the single-word initials index holds.
+     */
+    private fun composeInitials(
+        buffer: String,
+        out: LinkedHashSet<String>,
+        limit: Int,
+    ) {
+        if (buffer.length >= 2 && buffer.all { it in 'a'..'z' }) {
+            MixedDecoder("", buffer).predictInto(out, limit)
+        }
+    }
+
+    /** A run of 'h' is the universal "haha": one 哈 per h (hh->哈哈, hhh->哈哈哈), else null. */
+    private fun laughter(buffer: String): String? {
+        if (buffer.length < 2 || buffer.any { it != 'h' }) return null
+        return "哈".repeat(buffer.length)
     }
 
     /** A buffer token: a full pinyin syllable, or a single trailing-initial letter. */
@@ -195,8 +305,9 @@ class PinyinDictionary(
         private val n = tokens.size
         private val beams = arrayOfNulls<MutableList<MixedPath>>(n + 1)
 
-        /** Partial path: text so far and its accumulated log-prob score. */
-        private inner class MixedPath(val text: String, val score: Double)
+        /** Partial path: text so far, accumulated log-prob score, and the last WORD emitted
+         *  (the bigram context for the next transition; empty string = sentence start). */
+        private inner class MixedPath(val text: String, val score: Double, val lastWord: String)
 
         /** One token per head syllable plus one initial-letter token per tail char, or null. */
         private fun buildTokens(
@@ -231,10 +342,12 @@ class PinyinDictionary(
 
         private fun decode(): List<String> {
             if (n == 0) return emptyList()
-            beams[0] = mutableListOf(MixedPath("", 0.0))
+            beams[0] = mutableListOf(MixedPath("", 0.0, ""))
             for (i in 0 until n) {
                 val here = prune(beams[i] ?: continue)
-                singleToken(tokens[i])?.let { (hanzi, freq) ->
+                // Branch over the top-K single Hanzi for this token (not just the most frequent),
+                // so the bigram can lift a context-fitting reading the beam keeps alive.
+                for ((hanzi, freq) in topKToken(tokens[i])) {
                     extend(here, i, 1, hanzi, ln(freq.toDouble()) - logTotal)
                 }
                 val maxSpan = minOf(MAX_WORD_SYLLABLES, n - i)
@@ -264,15 +377,21 @@ class PinyinDictionary(
             delta: Double,
         ) {
             val target = beams[i + span] ?: mutableListOf<MixedPath>().also { beams[i + span] = it }
-            for (path in here) target.add(MixedPath(path.text + hanzi, path.score + delta))
+            // The contextual bigram bonus (PMI of hanzi following the path's last word) is what
+            // lets 還-不錯 / 覺得-你 outrank the unigram-greedy combo without per-phrase tuning;
+            // the user bonus then floats words this user keeps picking to the top.
+            for (path in here) {
+                val score = path.score + delta + bigramBonus(path.lastWord, hanzi) + userBoost(hanzi)
+                target.add(MixedPath(path.text + hanzi, score, hanzi))
+            }
         }
 
-        /** Best single Hanzi (+freq) for one token: full key lookup, else best by initial. */
-        private fun singleToken(token: Token): Pair<String, Long>? =
+        /** Top-K single Hanzi (+freq) for one token: full key readings, else top chars by initial. */
+        private fun topKToken(token: Token): List<Pair<String, Long>> =
             if (token.isFull) {
-                words[token.text]?.firstOrNull()?.let { it.hanzi to it.freq }
+                words[token.text].orEmpty().take(SINGLE_TOPK).map { it.hanzi to it.freq }
             } else {
-                bestByInitial[token.text[0]]?.let { it.hanzi to it.freq }
+                bestKByInitial[token.text[0]].orEmpty().map { it.hanzi to it.freq }
             }
 
         /**
@@ -317,7 +436,10 @@ class PinyinDictionary(
         limit: Int,
     ) {
         val path = decodeSyllablePath(head)
-        val spans = 1..minOf(MAX_WORD_SYLLABLES, path.size)
+        // Longest span first: the whole-buffer word readings (jiqi -> 及其/機器/極其...) lead the
+        // alternatives, ABOVE single-first-char steering combos (機起/及起...) which aren't real
+        // words — otherwise a genuine 2-syllable word like 機器 gets buried tens of slots down.
+        val spans = minOf(MAX_WORD_SYLLABLES, path.size) downTo 1
         for (span in spans) {
             if (out.size >= limit) return
             val keyEnd = path[span - 1]
@@ -433,14 +555,21 @@ class PinyinDictionary(
             j: Int,
             isWord: Boolean,
         ) {
-            val entry = words[head.substring(i, j)]?.firstOrNull() ?: return
+            val entries = words[head.substring(i, j)] ?: return
             // Multi-syllable words get a bonus so genuine phrases beat char-by-char paths.
             val bonus = if (isWord) WORD_BONUS else 0.0
-            val s = score[i] + (ln(entry.freq.toDouble()) - logTotal) + bonus
-            if (s > score[j]) {
-                score[j] = s
-                text[j] = entry.hanzi
-                back[j] = i
+            val prev = text[i] ?: ""
+            // Consider the top-K readings (not just the most frequent) so the contextual bigram
+            // can pick the word that actually follows [prev] — e.g. 一點|時間 over 一點|事件.
+            for (entry in entries.take(VITERBI_TOPK)) {
+                val s =
+                    score[i] + (ln(entry.freq.toDouble()) - logTotal) + bonus +
+                        bigramBonus(prev, entry.hanzi) + userBoost(entry.hanzi)
+                if (s > score[j]) {
+                    score[j] = s
+                    text[j] = entry.hanzi
+                    back[j] = i
+                }
             }
         }
 
@@ -537,6 +666,70 @@ class PinyinDictionary(
         return sb.toString().takeIf { it.length >= 2 }
     }
 
+    /**
+     * 模糊音 fully-converted alternatives: for a buffer that already fully tiles as pinyin, swap one
+     * syllable at a time to its 平翹舌 / 前後鼻音 neighbour (validated against the syllable set) and
+     * decode the resulting buffer. Bounded by [FUZZY_VARIANT_CAP] and [FUZZY_MAX_LEN] so it stays
+     * cheap on every keystroke; only fully-converted results (no raw latin) are returned.
+     */
+    private fun fuzzyToneVariants(
+        buffer: String,
+        limit: Int,
+    ): List<String> {
+        if (buffer.length !in 2..FUZZY_MAX_LEN) return emptyList()
+        val segs = segment(buffer)
+        if (segs.isEmpty() || segs.any { !isSyllable(it) }) return emptyList()
+        val out = LinkedHashSet<String>()
+        val cap = minOf(FUZZY_VARIANT_CAP, limit)
+        outer@ for (idx in segs.indices) {
+            for (alt in fuzzySyllableAlts(segs[idx]).filter { isSyllable(it) }) {
+                val variant = buildString { for (k in segs.indices) append(if (k == idx) alt else segs[k]) }
+                val decoded = decode(variant)
+                if (decoded.none { it in 'a'..'z' }) out.add(decoded)
+                if (out.size >= cap) break@outer
+            }
+        }
+        return out.toList()
+    }
+
+    /**
+     * Full-cover qwerty-neighbour corrections for a buffer whose precise decode leaves a latin tail
+     * of length >= 3 — a likely typo, NOT an in-progress trailing initial (those are >= 2 chars but
+     * handled by the mixed predictor, so the >= 3 gate keeps the two apart). Each single-letter
+     * neighbour substitution that makes the WHOLE buffer tile as pinyin is a correction; the best
+     * few buffers (by decode score) contribute their top homophones (so shihian -> 時間 AND 事件),
+     * capped at [TYPO_CAP]. Empty for short/clean buffers so normal input is untouched.
+     */
+    private fun typoCorrections(
+        buffer: String,
+        limit: Int,
+    ): List<String> {
+        if (buffer.length !in 4..FUZZY_MAX_LEN) return emptyList()
+        if (buffer.length - longestSyllablePathLen(buffer) < 3) return emptyList()
+        val variants = ArrayList<Pair<String, Double>>()
+        val seen = HashSet<String>()
+        for (pos in buffer.indices) {
+            val c = buffer[pos]
+            if (c !in 'a'..'z') continue
+            for (nb in qwertyNeighbours(c)) {
+                val variant = buffer.substring(0, pos) + nb + buffer.substring(pos + 1)
+                if (seen.add(variant) && longestSyllablePathLen(variant) == variant.length) {
+                    variants.add(variant to viterbi(variant).score)
+                }
+            }
+        }
+        val out = LinkedHashSet<String>()
+        for ((variant, _) in variants.sortedByDescending { it.second }.take(TYPO_VARIANTS)) {
+            // The best full-sentence decode plus the variant's own-key homophones (時間 alongside
+            // 事件). Deliberately NOT decodeCandidates — that would re-apply 模糊音 to the correction
+            // and bury the genuine homophones under fuzzy noise.
+            decode(variant).takeIf { s -> s.none { it in 'a'..'z' } }?.let(out::add)
+            candidates(variant).take(TYPO_HOMOPHONES).forEach(out::add)
+            if (out.size >= minOf(TYPO_CAP, limit)) break
+        }
+        return out.toList().take(minOf(TYPO_CAP, limit))
+    }
+
     companion object {
         private const val MAX_SYLLABLE_LEN = 6 // longest pinyin syllables: zhuang, chuang...
         private const val MAX_WORD_SYLLABLES = 4 // dictionary caps words at 4 syllables
@@ -548,18 +741,37 @@ class PinyinDictionary(
          */
         private const val MAX_ALTERNATIVES = 60
         private const val WORD_BONUS = 2.0 // log-prob nudge favouring real multi-syllable words
-        private const val MIXED_BEAM = 12 // top-K partial paths kept per position in mixedDecode
+        private const val MIXED_BEAM = 16 // top-K partial paths kept per position in mixedDecode
         private const val MIXED_WORDS_PER_SPAN = 8 // word matches considered per token span
+        private const val SINGLE_TOPK = 5 // Hanzi readings branched per full-syllable token
+        private const val VITERBI_TOPK = 5 // word readings the sentence DP weighs per span by context
+        private const val INITIAL_TOPK = 6 // candidate chars branched per trailing-initial token
+        private const val BIGRAM_WEIGHT = 1.0 // scale of the contextual PMI bonus
+        private const val BIGRAM_PMI_CAP = 8.0 // clamp so one collocation can't dominate the score
+        private const val FUZZY_VARIANT_CAP = 6 // 模糊音 alternatives appended per buffer
+        private const val TYPO_CAP = 6 // qwerty-neighbour corrections surfaced per buffer
+        private const val TYPO_VARIANTS = 3 // best correction buffers whose homophones are surfaced
+        private const val TYPO_HOMOPHONES = 4 // top homophones taken from each correction buffer
+        private const val FUZZY_MAX_LEN = 14 // skip fuzzy/typo work on long buffers to stay snappy
 
         /**
          * Builds a dictionary from the raw asset texts. Pure string parsing, no JSON
          * dependency, so it runs unmodified in plain-JVM unit tests. [extraWordsTexts]
          * are merged on top of the base list (overriding a reading's freq with the max).
+         *
+         * Many parameters by design: each is a distinct optional asset text (syllables, words,
+         * extras, two n-gram files, shortcuts) plus the learning hook, with no natural grouping —
+         * a wrapper object would only add ceremony at the single call site.
          */
+        @Suppress("LongParameterList")
         fun fromAssets(
             syllablesText: String,
             wordsText: String,
             vararg extraWordsTexts: String,
+            unigramsText: String = "",
+            bigramsText: String = "",
+            shortcutsText: String = "",
+            userBoost: (String) -> Double = { 0.0 },
         ): PinyinDictionary {
             val syllables = syllablesText.trim().split(' ').filter { it.isNotEmpty() }.toHashSet()
             val words = HashMap<String, MutableList<Entry>>()
@@ -567,7 +779,64 @@ class PinyinDictionary(
                 .flatMap { it.lineSequence() }
                 .forEach { line -> mergeLine(words, line) }
             words.values.forEach { it.sortByDescending { e -> e.freq } }
-            return PinyinDictionary(syllables, words)
+            return PinyinDictionary(
+                syllables,
+                words,
+                parseLanguageModel(unigramsText, bigramsText),
+                userBoost,
+                parseShortcuts(shortcutsText),
+            )
+        }
+
+        /**
+         * Parses the custom-shortcut asset(s): one `key\tHanzi` per line (latin key, lowercased).
+         * Repeating a key on later lines appends more candidates for it, preserving file order, so
+         * a key can offer several phrases. Blank/malformed lines are skipped.
+         */
+        private fun parseShortcuts(text: String): Map<String, List<String>> {
+            if (text.isBlank()) return emptyMap()
+            val out = LinkedHashMap<String, MutableList<String>>()
+            for (line in text.lineSequence()) {
+                val parts = line.split('\t')
+                val key = parts.getOrNull(0)?.trim()?.lowercase().orEmpty()
+                val hanzi = parts.getOrNull(1)?.trim().orEmpty()
+                if (key.isNotEmpty() && hanzi.isNotEmpty()) {
+                    val list = out.getOrPut(key) { mutableListOf() }
+                    if (hanzi !in list) list.add(hanzi)
+                }
+            }
+            return out
+        }
+
+        /**
+         * Parses the corpus n-gram assets (`pinyin_unigrams.txt`, `pinyin_bigrams.txt`). Returns
+         * [LanguageModel.EMPTY] when either is absent so the decoder degrades to pure dictionary
+         * ranking. Unigrams: a leading `#N\t<total>` line then `word\tcount`; bigrams: `prev\tnext\tcount`.
+         */
+        private fun parseLanguageModel(
+            unigramsText: String,
+            bigramsText: String,
+        ): LanguageModel {
+            if (unigramsText.isBlank() || bigramsText.isBlank()) return LanguageModel.EMPTY
+            var total = 0L
+            val unigrams = HashMap<String, Long>()
+            for (line in unigramsText.lineSequence()) {
+                if (line.startsWith("#N\t")) {
+                    total = line.substring(3).trim().toLongOrNull() ?: 0L
+                } else {
+                    val parts = line.split('\t')
+                    parts.getOrNull(1)?.trim()?.toLongOrNull()?.let { unigrams[parts[0]] = it }
+                }
+            }
+            val bigrams = HashMap<String, HashMap<String, Long>>()
+            for (line in bigramsText.lineSequence()) {
+                val parts = line.split('\t')
+                val count = parts.getOrNull(2)?.trim()?.toLongOrNull()
+                if (parts.size >= 3 && count != null) {
+                    bigrams.getOrPut(parts[0]) { HashMap() }[parts[1]] = count
+                }
+            }
+            return LanguageModel(unigrams, bigrams, total)
         }
 
         private fun mergeLine(
@@ -587,6 +856,55 @@ class PinyinDictionary(
         }
     }
 }
+
+/**
+ * 模糊音 syllable neighbours for [syl]: 平翹舌 (zh/ch/sh <-> z/c/s) and 前後鼻音 (ing/in, eng/en,
+ * ang/an, plus the ian/iang & uan/uang they imply). n/l is intentionally NOT merged. The returned
+ * strings are CANDIDATES only — the caller validates each against the live syllable set. Combines
+ * an initial swap with a nasal swap so e.g. "zheng" can reach "zen".
+ */
+private fun fuzzySyllableAlts(syl: String): List<String> {
+    val initialSwapped =
+        when {
+            syl.startsWith("zh") -> "z" + syl.substring(2)
+            syl.startsWith("ch") -> "c" + syl.substring(2)
+            syl.startsWith("sh") -> "s" + syl.substring(2)
+            syl.startsWith("z") -> "zh" + syl.substring(1)
+            syl.startsWith("c") -> "ch" + syl.substring(1)
+            syl.startsWith("s") -> "sh" + syl.substring(1)
+            else -> null
+        }
+    val alts = LinkedHashSet<String>()
+    initialSwapped?.let(alts::add)
+    nasalSwap(syl)?.let(alts::add)
+    initialSwapped?.let { nasalSwap(it)?.let(alts::add) }
+    return alts.toList()
+}
+
+/** One 前後鼻音 swap of [s] (ing<->in, eng<->en, ang<->an), or null when no nasal final applies. */
+private fun nasalSwap(s: String): String? =
+    when {
+        s.endsWith("ing") -> s.dropLast(1)
+        s.endsWith("eng") -> s.dropLast(1)
+        s.endsWith("ang") -> s.dropLast(1)
+        s.endsWith("in") -> s + "g"
+        s.endsWith("en") -> s + "g"
+        s.endsWith("an") -> s + "g"
+        else -> null
+    }
+
+/** Horizontally/vertically adjacent QWERTY letters used to rescue single-key typos. */
+private fun qwertyNeighbours(c: Char): String = QWERTY_NEIGHBOURS[c].orEmpty()
+
+private val QWERTY_NEIGHBOURS: Map<Char, String> =
+    mapOf(
+        'q' to "wa", 'w' to "qes", 'e' to "wrd", 'r' to "etf", 't' to "ryg",
+        'y' to "tuh", 'u' to "yij", 'i' to "uok", 'o' to "ipl", 'p' to "ol",
+        'a' to "qsz", 's' to "adwx", 'd' to "sfec", 'f' to "dgrv", 'g' to "fhtb",
+        'h' to "gjyn", 'j' to "hkum", 'k' to "jli", 'l' to "kop",
+        'z' to "ax", 'x' to "zcs", 'c' to "xvd", 'v' to "cbf", 'b' to "vng",
+        'n' to "bmh", 'm' to "nj",
+    )
 
 /** Packs (syllableCount, firstInitial) into a stable bucket key for the mixed-prediction index. */
 private fun bucketKey(

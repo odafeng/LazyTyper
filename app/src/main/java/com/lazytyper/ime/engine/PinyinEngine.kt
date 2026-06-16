@@ -11,7 +11,11 @@ package com.lazytyper.ime.engine
  * can still steer the result. Selecting candidate 0 (or pressing space, which the UI
  * maps to index 0) commits the whole sentence and clears the buffer.
  */
-class PinyinEngine(private val dict: PinyinDictionary) : ImeEngine {
+class PinyinEngine(
+    private val dict: PinyinDictionary,
+    // Called with each committed candidate so an on-device learner can adapt future ranking.
+    private val onWordCommitted: (String) -> Unit = {},
+) : ImeEngine {
     private val buffer = StringBuilder()
 
     override val composing: String
@@ -36,6 +40,7 @@ class PinyinEngine(private val dict: PinyinDictionary) : ImeEngine {
         if (buffer.isEmpty()) return ""
         val chosen = candidates.getOrNull(index) ?: return ""
         buffer.setLength(0)
+        onWordCommitted(chosen)
         return chosen
     }
 
