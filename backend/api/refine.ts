@@ -24,7 +24,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
   const context = (req.body?.context ?? "").toString();
-  const style = (req.body?.style ?? "").toString();
+  // The style profile may ride along the request (built on the phone) OR be held server-side as the
+  // USER_STYLE env var (set once from an exported history, so personalisation needs no phone import).
+  // A request-supplied profile wins; otherwise fall back to the server's.
+  const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
   try {
     // Context (text already before the cursor) is reference only; safeRefine still compares the
     // model output against `text` alone, so an echoed-context answer is rejected and we fall back.

@@ -4,3 +4,6 @@ node_modules/
 *.log
 .vercel
 .env*
+
+# personal style profile (derived from private chat history; never commit)
+.user-style.txt
