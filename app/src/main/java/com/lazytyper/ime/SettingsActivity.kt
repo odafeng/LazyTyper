@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.lazytyper.ime.config.AppConfig
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
 import com.lazytyper.ime.voice.OnDeviceRefiner
@@ -72,6 +76,18 @@ private fun SettingsScreen() {
     var appToken by remember { mutableStateOf(appConfig.appToken) }
     var autoPolish by remember { mutableStateOf(appConfig.autoPolish) }
     var styleLen by remember { mutableStateOf(appConfig.voiceStyle.length) }
+
+    // The history import runs in a separate Activity; refresh the status each time this screen
+    // resumes so it flips from "尚未匯入" to the learned-profile line after a successful import.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) styleLen = appConfig.voiceStyle.length
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Resolve which engine AI 整理 would currently use (on-device probe is async).
     var engine by remember { mutableStateOf<RefineEngine?>(null) }
