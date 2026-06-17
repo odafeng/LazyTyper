@@ -22,15 +22,29 @@ class PinyinEngine(
         get() = buffer.toString()
 
     override val candidates: List<String>
-        get() = if (buffer.isEmpty()) emptyList() else dict.decodeCandidates(buffer.toString())
+        get() {
+            if (buffer.isEmpty()) return emptyList()
+            val raw = buffer.toString()
+            // Decode with 'v' read as the ü-substitute after l/n/j/q/x (lv→綠, nv→女), but ALSO keep
+            // the literal raw text (lv, tv…) reachable as a candidate so a real "lv" can be committed.
+            val normalized = normalizeUmlaut(raw)
+            val decoded = dict.decodeCandidates(normalized)
+            return if (normalized != raw) (decoded + raw).distinct() else decoded
+        }
 
     override fun pushKey(asciiKey: Char) {
-        if (asciiKey in 'a'..'z') {
-            // 'v' is the ü-substitute ONLY right after an initial that takes ü (l/n/j/q/x): lv→綠,
-            // nv→女, jv→居. Anywhere else it's a literal letter (a lone v, tv, v2…), so leave it alone.
-            val prev = buffer.lastOrNull()
-            val ch = if (asciiKey == 'v' && prev != null && prev in U_INITIALS) 'u' else asciiKey
-            buffer.append(ch)
+        // Buffer keeps exactly what was typed (including 'v'); the ü reading is applied at decode time.
+        if (asciiKey in 'a'..'z') buffer.append(asciiKey)
+    }
+
+    /** 'v' → 'u' only when it directly follows an ü-taking initial (l/n/j/q/x); elsewhere left literal. */
+    private fun normalizeUmlaut(raw: String): String {
+        if ('v' !in raw) return raw
+        return buildString(raw.length) {
+            for (i in raw.indices) {
+                val c = raw[i]
+                append(if (c == 'v' && i > 0 && raw[i - 1] in U_INITIALS) 'u' else c)
+            }
         }
     }
 
