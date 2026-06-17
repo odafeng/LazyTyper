@@ -30,30 +30,47 @@ object EngineFactory {
         return createPinyinEngine(context) ?: StubEngine()
     }
 
-    private fun createPinyinEngine(context: Context): PinyinEngine? =
+    private fun createPinyinEngine(context: Context): PinyinEngine? {
+        val userLexicon = UserLexicon(context)
+        val dict =
+            buildDictionary(
+                context,
+                userBoost = userLexicon::boost,
+                userBigramBoost = userLexicon::bigramBoost,
+            ) ?: return null
+        return PinyinEngine(
+            dict,
+            onWordCommitted = userLexicon::record,
+            onBulkLearn = userLexicon::recordBulk,
+            onReloadLearning = userLexicon::reload,
+        )
+    }
+
+    /**
+     * Loads a plain [PinyinDictionary] (no user-learning boosts) from the bundled assets — used by
+     * the history-import flow, which only needs the corpus vocabulary to segment written text.
+     * Returns null when the core assets are missing.
+     */
+    fun loadDictionary(context: Context): PinyinDictionary? = buildDictionary(context)
+
+    private fun buildDictionary(
+        context: Context,
+        userBoost: (String) -> Double = { 0.0 },
+        userBigramBoost: (String, String) -> Double = { _, _ -> 0.0 },
+    ): PinyinDictionary? =
         try {
             val syllables = context.assets.open(SYLLABLES_ASSET).bufferedReader().use { it.readText() }
             val words = context.assets.open(WORDS_ASSET).bufferedReader().use { it.readText() }
-            val extra =
-                runCatching {
-                    context.assets.open(WORDS_EXTRA_ASSET).bufferedReader().use { it.readText() }
-                }.getOrDefault("")
-            val unigrams = readOptionalAsset(context, UNIGRAMS_ASSET)
-            val bigrams = readOptionalAsset(context, BIGRAMS_ASSET)
-            val shortcuts = readOptionalAsset(context, SHORTCUTS_ASSET)
-            val userLexicon = UserLexicon(context)
-            PinyinEngine(
-                PinyinDictionary.fromAssets(
-                    syllables,
-                    words,
-                    extra,
-                    unigramsText = unigrams,
-                    bigramsText = bigrams,
-                    shortcutsText = shortcuts,
-                    userBoost = userLexicon::boost,
-                    userBigramBoost = userLexicon::bigramBoost,
-                ),
-                onWordCommitted = userLexicon::record,
+            val extra = readOptionalAsset(context, WORDS_EXTRA_ASSET)
+            PinyinDictionary.fromAssets(
+                syllables,
+                words,
+                extra,
+                unigramsText = readOptionalAsset(context, UNIGRAMS_ASSET),
+                bigramsText = readOptionalAsset(context, BIGRAMS_ASSET),
+                shortcutsText = readOptionalAsset(context, SHORTCUTS_ASSET),
+                userBoost = userBoost,
+                userBigramBoost = userBigramBoost,
             )
         } catch (e: java.io.IOException) {
             Log.w(TAG, "pinyin dictionary assets missing; falling back to stub", e)

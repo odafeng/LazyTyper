@@ -314,6 +314,15 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `segmentHanziSentences splits on punctuation and finds known words`() {
+        val sentences = dict.segmentHanziSentences("我今天很開心！晚點再聊")
+        assertEquals("expected two sentences split on ！", 2, sentences.size)
+        val words = sentences.flatten()
+        assertTrue("expected 今天 segmented in $words", words.contains("今天"))
+        assertTrue("words must be pure Hanzi", words.all { w -> w.all { it.code in 0x4E00..0x9FFF } })
+    }
+
+    @Test
     fun `user bigram boost re-ranks the next word by the previously committed one`() {
         // 時間 vs 事件 share key "shijian"; the corpus default for the bare key is 事件. Once the user
         // has habitually typed 時間 right after 一點, that learned pairing must float it to the top —

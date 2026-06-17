@@ -29,6 +29,7 @@ class VoicePipelineTest {
                             override suspend fun refine(
                                 raw: String,
                                 contextBefore: String,
+                                style: String,
                             ) = raw.uppercase()
                         },
                 )
@@ -54,6 +55,7 @@ class VoicePipelineTest {
                             override suspend fun refine(
                                 raw: String,
                                 contextBefore: String,
+                                style: String,
                             ): String {
                                 refined = true
                                 return raw

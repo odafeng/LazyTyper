@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -69,6 +71,7 @@ private fun SettingsScreen() {
     var backendUrl by remember { mutableStateOf(appConfig.backendUrl) }
     var appToken by remember { mutableStateOf(appConfig.appToken) }
     var autoPolish by remember { mutableStateOf(appConfig.autoPolish) }
+    var styleLen by remember { mutableStateOf(appConfig.voiceStyle.length) }
 
     // Resolve which engine AI 整理 would currently use (on-device probe is async).
     var engine by remember { mutableStateOf<RefineEngine?>(null) }
@@ -84,97 +87,145 @@ private fun SettingsScreen() {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(text = stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall)
 
-        Button(
-            onClick = { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_enable))
-        }
-
-        Button(
-            onClick = {
-                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showInputMethodPicker()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_switch))
-        }
-
-        Button(
-            onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.settings_mic))
-        }
-
-        Text(
-            text = stringResource(R.string.settings_ai_section),
-            style = MaterialTheme.typography.titleMedium,
-        )
-
-        Text(
-            text = stringResource(R.string.settings_ai_hint),
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        val engineLabel =
-            when (engine) {
-                RefineEngine.ON_DEVICE -> stringResource(R.string.settings_ai_engine_on_device)
-                RefineEngine.CLOUD -> stringResource(R.string.settings_ai_engine_cloud)
-                RefineEngine.NONE -> stringResource(R.string.settings_ai_engine_none)
-                null -> stringResource(R.string.settings_ai_engine_checking)
+        SectionCard(stringResource(R.string.settings_setup_section)) {
+            Button(
+                onClick = { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_enable))
             }
-        Text(
-            text = stringResource(R.string.settings_ai_engine_status, engineLabel),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        OutlinedTextField(
-            value = backendUrl,
-            onValueChange = { backendUrl = it },
-            label = { Text(stringResource(R.string.settings_ai_url)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        OutlinedTextField(
-            value = appToken,
-            onValueChange = { appToken = it },
-            label = { Text(stringResource(R.string.settings_ai_token)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
-            Switch(
-                checked = autoPolish,
-                onCheckedChange = {
-                    autoPolish = it
-                    appConfig.autoPolish = it
+            Button(
+                onClick = {
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.showInputMethodPicker()
                 },
-            )
-            Text(text = stringResource(R.string.settings_auto_polish))
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_switch))
+            }
+            Button(
+                onClick = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_mic))
+            }
         }
 
-        Button(
-            onClick = {
-                appConfig.backendUrl = backendUrl
-                appConfig.appToken = appToken
-                Toast.makeText(context, R.string.settings_ai_saved, Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.fillMaxWidth(),
+        SectionCard(stringResource(R.string.settings_personalize_section)) {
+            Text(
+                text = stringResource(R.string.settings_personalize_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                text =
+                    if (styleLen > 0) {
+                        stringResource(R.string.settings_style_present, styleLen)
+                    } else {
+                        stringResource(R.string.settings_style_absent)
+                    },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(
+                onClick = { context.startActivity(Intent(context, LearnImportActivity::class.java)) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_import_history))
+            }
+            if (styleLen > 0) {
+                OutlinedButton(
+                    onClick = {
+                        appConfig.voiceStyle = ""
+                        styleLen = 0
+                        Toast.makeText(context, R.string.settings_style_cleared, Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_style_clear))
+                }
+            }
+        }
+
+        SectionCard(stringResource(R.string.settings_ai_section)) {
+            Text(
+                text = stringResource(R.string.settings_ai_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+
+            val engineLabel =
+                when (engine) {
+                    RefineEngine.ON_DEVICE -> stringResource(R.string.settings_ai_engine_on_device)
+                    RefineEngine.CLOUD -> stringResource(R.string.settings_ai_engine_cloud)
+                    RefineEngine.NONE -> stringResource(R.string.settings_ai_engine_none)
+                    null -> stringResource(R.string.settings_ai_engine_checking)
+                }
+            Text(
+                text = stringResource(R.string.settings_ai_engine_status, engineLabel),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+
+            OutlinedTextField(
+                value = backendUrl,
+                onValueChange = { backendUrl = it },
+                label = { Text(stringResource(R.string.settings_ai_url)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            OutlinedTextField(
+                value = appToken,
+                onValueChange = { appToken = it },
+                label = { Text(stringResource(R.string.settings_ai_token)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Switch(
+                    checked = autoPolish,
+                    onCheckedChange = {
+                        autoPolish = it
+                        appConfig.autoPolish = it
+                    },
+                )
+                Text(text = stringResource(R.string.settings_auto_polish))
+            }
+
+            Button(
+                onClick = {
+                    appConfig.backendUrl = backendUrl
+                    appConfig.appToken = appToken
+                    Toast.makeText(context, R.string.settings_ai_saved, Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_ai_save))
+            }
+        }
+    }
+}
+
+/** A titled, padded Material card grouping one settings section. */
+@Composable
+private fun SectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.settings_ai_save))
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            content()
         }
     }
 }

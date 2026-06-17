@@ -48,6 +48,7 @@ class HttpTextRefiner(
     override suspend fun refine(
         raw: String,
         contextBefore: String,
+        style: String,
     ): String {
         if (backendUrl.isEmpty() || token.isEmpty()) throw RefineError.NotConfigured
         if (raw.isEmpty()) return raw
@@ -57,6 +58,7 @@ class HttpTextRefiner(
             JSONObject()
                 .put("text", raw)
                 .apply { if (contextBefore.isNotBlank()) put("context", contextBefore) }
+                .apply { if (style.isNotBlank()) put("style", style) }
                 .toString()
         val request =
             Request.Builder()

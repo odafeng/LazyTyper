@@ -85,6 +85,7 @@ class OnDeviceRefiner(
     override suspend fun refine(
         raw: String,
         contextBefore: String,
+        style: String,
     ): String {
         if (raw.isEmpty()) return raw
         try {

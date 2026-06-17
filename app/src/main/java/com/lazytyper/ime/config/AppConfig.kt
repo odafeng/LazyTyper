@@ -37,6 +37,17 @@ class AppConfig(context: Context) {
             prefs.edit().putBoolean(KEY_AUTO_POLISH, value).apply()
         }
 
+    /**
+     * Compact on-device "style profile" distilled from the user's imported chat history (frequent
+     * words, particles, names, register, a few example lines). Sent with each voice-refine request
+     * so the cloud model corrects in the user's own tone. Empty until a history import builds it.
+     */
+    var voiceStyle: String
+        get() = prefs.getString(KEY_VOICE_STYLE, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_VOICE_STYLE, value).apply()
+        }
+
     val isConfigured: Boolean
         get() = backendUrl.isNotEmpty() && appToken.isNotEmpty()
 
@@ -45,5 +56,6 @@ class AppConfig(context: Context) {
         const val KEY_URL = "backend_url"
         const val KEY_TOKEN = "app_token"
         const val KEY_AUTO_POLISH = "auto_polish"
+        const val KEY_VOICE_STYLE = "voice_style"
     }
 }

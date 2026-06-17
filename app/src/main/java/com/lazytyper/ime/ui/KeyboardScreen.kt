@@ -334,13 +334,25 @@ private fun ZhuyinPanel(
     }
 
     Column {
+        // Same context-emoji enrichment as the pinyin bar (開心 -> 開心😄), since 注音 reuses the engine.
+        val base = engine.candidates
+        val top = base.firstOrNull().orEmpty()
+        val emojis = if (top.isNotEmpty()) EmojiKeywords.emojisFor(top) else emptyList()
+        val enhanced = if (emojis.isEmpty()) base else base + emojis.map { top + it }
         CandidateBar(
             composing = bopomofo,
-            candidates = engine.candidates,
+            candidates = enhanced,
             onSelect = { index ->
-                val text = engine.selectCandidate(index)
-                if (text.isNotEmpty()) {
-                    onCommit(text)
+                if (index < base.size) {
+                    val text = engine.selectCandidate(index)
+                    if (text.isNotEmpty()) {
+                        onCommit(text)
+                        bopomofo = ""
+                    }
+                } else {
+                    val word = engine.selectCandidate(0)
+                    if (word.isNotEmpty()) onCommit(word)
+                    onCommit(emojis[index - base.size])
                     bopomofo = ""
                 }
                 tick++

@@ -188,6 +188,23 @@ class PinyinEngineTest {
     }
 
     @Test
+    fun `learnText segments written text into the bulk learner`() {
+        val dict =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                loadAsset("pinyin_words_extra.txt"),
+                unigramsText = loadAsset("pinyin_unigrams.txt"),
+                bigramsText = loadAsset("pinyin_bigrams.txt"),
+            )
+        val captured = mutableListOf<List<List<String>>>()
+        val engine = PinyinEngine(dict, onBulkLearn = { captured.add(it) })
+        engine.learnText("我今天很開心")
+        val words = captured.flatten().flatten()
+        assertTrue("expected 今天 learned from $words", words.contains("今天"))
+    }
+
+    @Test
     fun `reset drops the carried context`() {
         val events = mutableListOf<Triple<String, String, Int>>()
         val engine = newEngine { prev, word, w -> events.add(Triple(prev, word, w)) }

@@ -155,6 +155,8 @@ class LazyTyperService :
         super.onStartInputView(info, restarting)
         // The IME may read the clipboard while it holds focus; snapshot it for the candidate bar.
         captureClipboard()
+        // Pick up any learning written by a history import while the keyboard process stayed alive.
+        engine.reloadLearning()
     }
 
     private fun captureClipboard() {
@@ -223,7 +225,7 @@ class LazyTyperService :
                 null
             }
         if (cloud == null) {
-            commit(converted)
+            commitVoice(converted)
             return
         }
         // Wait for the cloud cleanup, then commit the finished text in one go. The mic is already
@@ -232,14 +234,21 @@ class LazyTyperService :
         imeScope.launch {
             val text =
                 try {
-                    cloud.refine(raw, voiceContextBefore)
+                    cloud.refine(raw, voiceContextBefore, appConfig.voiceStyle)
                 } catch (e: RefineError) {
                     Log.w(TAG, "AI refine failed, committing raw transcript", e)
                     converted
                 }
-            commit(text)
+            commitVoice(text)
             voiceState.status.value = STATUS_READY
         }
+    }
+
+    /** Commit a finished voice result AND feed it to the on-device learner so dictation teaches the
+     *  pinyin engine the user's own words/pairings over time. */
+    private fun commitVoice(text: String) {
+        commit(text)
+        engine.learnText(text)
     }
 
     // Execute a spoken editing command on the current field.

@@ -26,6 +26,10 @@ class UserLexicon(context: Context) {
     private val counts = HashMap<String, Int>()
     private val bigrams = HashMap<String, HashMap<String, Int>>()
 
+    // Events since the last decay pass; when it crosses [DECAY_EVERY] every count is scaled down so
+    // habits the user has stopped using fade out and recent ones dominate ("forgetting").
+    private var sinceDecay = 0
+
     init {
         load()
     }
@@ -56,12 +60,79 @@ class UserLexicon(context: Context) {
         weight: Int,
     ) {
         if (!isLearnable(word) || weight <= 0) return
+        bump(prev, word, weight)
+        sinceDecay += weight
+        maybeDecay()
+        save()
+    }
+
+    /**
+     * Learn in bulk from already-written text segmented into [sentences] of words (a dictated
+     * utterance or imported chat history). Word-pairings are only counted within a sentence, never
+     * across the boundary between them. Writes the store once at the end, not per word.
+     */
+    fun recordBulk(sentences: List<List<String>>) {
+        var changed = false
+        for (sentence in sentences) {
+            var prev = ""
+            for (word in sentence) {
+                if (!isLearnable(word)) {
+                    prev = ""
+                    continue
+                }
+                bump(prev, word, 1)
+                prev = word
+                changed = true
+                sinceDecay++
+            }
+        }
+        if (changed) {
+            maybeDecay()
+            save()
+        }
+    }
+
+    /** Re-read the store from disk, discarding the in-memory copy (after an external import). */
+    fun reload() {
+        counts.clear()
+        bigrams.clear()
+        sinceDecay = 0
+        load()
+    }
+
+    /** Add [weight] to [word]'s count and, when [prev] is also learnable, to the (prev,word) pair. */
+    private fun bump(
+        prev: String,
+        word: String,
+        weight: Int,
+    ) {
         counts[word] = (counts[word] ?: 0) + weight
         if (isLearnable(prev)) {
             val row = bigrams.getOrPut(prev) { HashMap() }
             row[word] = (row[word] ?: 0) + weight
         }
-        save()
+    }
+
+    private fun maybeDecay() {
+        if (sinceDecay < DECAY_EVERY) return
+        sinceDecay = 0
+        decayMap(counts)
+        val rows = bigrams.entries.iterator()
+        while (rows.hasNext()) {
+            val row = rows.next().value
+            decayMap(row)
+            if (row.isEmpty()) rows.remove()
+        }
+    }
+
+    /** Scale every count by [DECAY_FACTOR] (floored); drop entries that reach zero. */
+    private fun decayMap(map: HashMap<String, Int>) {
+        val it = map.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            val next = (entry.value * DECAY_FACTOR).toInt()
+            if (next <= 0) it.remove() else entry.setValue(next)
+        }
     }
 
     private fun isLearnable(word: String): Boolean {
@@ -112,5 +183,7 @@ class UserLexicon(context: Context) {
         const val USER_BIGRAM_WEIGHT = 1.2 // scale of the learned word-pairing bonus
         const val USER_BIGRAM_CAP = 6.0 // clamp so one habitual pair can't dominate either
         const val MAX_LEARN_LEN = 8 // learn words/short phrases, not whole dictated sentences
+        const val DECAY_EVERY = 400 // learning events between "forgetting" passes
+        const val DECAY_FACTOR = 0.9 // each pass scales every count down to 90% (floored)
     }
 }

@@ -156,6 +156,58 @@ class PinyinDictionary(
         return out
     }
 
+    /** Hanzi words known to the language model (the corpus unigram vocabulary). */
+    private val hanziVocab: Set<String> = lm.unigrams.keys
+    private val maxHanziWordLen: Int = (hanziVocab.maxOfOrNull { it.length } ?: 1).coerceAtMost(HANZI_SEG_MAX)
+
+    /**
+     * Segments a block of already-written Hanzi [text] (a dictated sentence or imported chat log)
+     * into a list of sentences, each a list of words, for the on-device learner. Runs of CJK chars
+     * are split on any non-Hanzi boundary (so word-pairings never bridge punctuation/newlines) and
+     * each run is segmented greedily by forward-maximum-matching over [hanziVocab]; unknown chars
+     * fall back to single characters. Empty when the corpus vocabulary is absent.
+     */
+    fun segmentHanziSentences(text: String): List<List<String>> {
+        // The longest 2..maxHanziWordLen word in the corpus vocabulary starting at s[i], or null.
+        fun longestWordAt(
+            s: String,
+            i: Int,
+        ): String? {
+            var len = minOf(maxHanziWordLen, s.length - i)
+            while (len >= 2) {
+                val cand = s.substring(i, i + len)
+                if (cand in hanziVocab) return cand
+                len--
+            }
+            return null
+        }
+
+        // Forward maximum-matching of one pure-Hanzi run; unknown positions fall back to one char.
+        fun maxMatch(s: String): List<String> {
+            val words = ArrayList<String>()
+            var i = 0
+            while (i < s.length) {
+                val matched = longestWordAt(s, i)
+                words.add(matched ?: s.substring(i, i + 1))
+                i += matched?.length ?: 1
+            }
+            return words
+        }
+
+        val out = ArrayList<List<String>>()
+        val run = StringBuilder()
+        for (c in text) {
+            if (c.code in HAN_FIRST..HAN_LAST) {
+                run.append(c)
+            } else if (run.isNotEmpty()) {
+                out.add(maxMatch(run.toString()))
+                run.setLength(0)
+            }
+        }
+        if (run.isNotEmpty()) out.add(maxMatch(run.toString()))
+        return out
+    }
+
     /**
      * Sentence-level decode of [buffer]. Returns the best full-sentence string; any
      * trailing letters that cannot extend a valid syllable path are appended verbatim so
@@ -749,6 +801,9 @@ class PinyinDictionary(
     }
 
     companion object {
+        private const val HANZI_SEG_MAX = 4 // longest Hanzi word tried when segmenting written text
+        private const val HAN_FIRST = 0x4E00 // CJK Unified Ideographs block, used to spot Hanzi runs
+        private const val HAN_LAST = 0x9FFF
         private const val MAX_SYLLABLE_LEN = 6 // longest pinyin syllables: zhuang, chuang...
         private const val MAX_WORD_SYLLABLES = 4 // dictionary caps words at 4 syllables
 

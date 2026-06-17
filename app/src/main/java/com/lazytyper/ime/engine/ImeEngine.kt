@@ -30,4 +30,16 @@ interface ImeEngine {
 
     /** Drop all pre-edit/candidate state. */
     fun reset()
+
+    /**
+     * Learn the user's own writing style from a block of already-written Hanzi [text] (a dictated
+     * sentence, or imported chat history): segment it into words and fold them into the on-device
+     * learning layer so future ranking favours the words and pairings this user actually writes.
+     * No-op for engines without a learner.
+     */
+    fun learnText(text: String) {}
+
+    /** Re-read the on-device learning store, so changes made elsewhere (e.g. a history import) take
+     *  effect without restarting the keyboard process. No-op for engines without a learner. */
+    fun reloadLearning() {}
 }

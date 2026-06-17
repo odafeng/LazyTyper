@@ -17,6 +17,10 @@ class PinyinEngine(
     // (word just before this one, the committed word, a learning weight that grows the further
     // down the bar the user had to reach — i.e. the more wrong the engine's top guess was).
     private val onWordCommitted: (prev: String, word: String, rankWeight: Int) -> Unit = { _, _, _ -> },
+    // Bulk learning from already-written Hanzi (a dictated sentence / imported history), as a list of
+    // sentences of words; and a reload hook so an external import takes effect without a restart.
+    private val onBulkLearn: (List<List<String>>) -> Unit = {},
+    private val onReloadLearning: () -> Unit = {},
 ) : ImeEngine {
     private val buffer = StringBuilder()
 
@@ -75,6 +79,13 @@ class PinyinEngine(
         buffer.setLength(0)
         lastCommitted = ""
     }
+
+    override fun learnText(text: String) {
+        val sentences = dict.segmentHanziSentences(text)
+        if (sentences.isNotEmpty()) onBulkLearn(sentences)
+    }
+
+    override fun reloadLearning() = onReloadLearning()
 
     /** Use the last commit as context only when it is a short Hanzi word, never a dictated sentence. */
     private fun contextKey(s: String): String {

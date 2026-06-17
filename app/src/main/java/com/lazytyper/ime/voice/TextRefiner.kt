@@ -12,11 +12,13 @@ interface TextRefiner {
     /**
      * Clean [raw]. [contextBefore] is the text already in the field just before the cursor (may be
      * empty); a refiner MAY use it to match tone/register and avoid repeating a salutation, but must
-     * still only return the cleaned [raw] — never echo the context.
+     * still only return the cleaned [raw] — never echo the context. [style] is the user's distilled
+     * writing-style profile (may be empty); a refiner MAY use it to correct in the user's own tone.
      */
     suspend fun refine(
         raw: String,
         contextBefore: String = "",
+        style: String = "",
     ): String
 }
 
@@ -28,5 +30,6 @@ object NoOpTextRefiner : TextRefiner {
     override suspend fun refine(
         raw: String,
         contextBefore: String,
+        style: String,
     ): String = raw
 }

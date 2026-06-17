@@ -20,4 +20,13 @@
     <string name="settings_ai_save">儲存 AI 設定</string>
     <string name="settings_ai_saved">已儲存</string>
     <string name="settings_auto_polish">語音 AI 自動整理（本機免費；無本機時改用雲端，每句約 US$0.0003）</string>
+
+    <string name="settings_setup_section">開始使用</string>
+    <string name="settings_personalize_section">個人化學習</string>
+    <string name="settings_personalize_hint">匯入你過去的聊天紀錄（.txt），在本機學習你的常用字與語氣。打字候選會更貼你的習慣，語音整理也會照你的口吻修正。資料只留在這支手機。</string>
+    <string name="settings_import_history">匯入聊天紀錄</string>
+    <string name="settings_style_present">已建立語氣側寫（%1$d 字），語音整理會套用</string>
+    <string name="settings_style_absent">尚未匯入，語音整理使用通用語氣</string>
+    <string name="settings_style_clear">清除已學語氣</string>
+    <string name="settings_style_cleared">已清除語氣側寫</string>
 </resources>
