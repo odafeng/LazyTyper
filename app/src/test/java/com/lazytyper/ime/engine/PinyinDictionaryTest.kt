@@ -63,6 +63,16 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `a lone mid-sentence m reads as 麼 (or 嗎), never the rare 呣`() {
+        // "wozenmting" = 我怎麼聽 (zenm = 怎麼 abbreviation, then ting). The lone internal m used to
+        // decode as 呣 and split the word; it must now be 麼/嗎 and never leak 呣.
+        val decoded = dict.decode("wozenmting")
+        assertFalse("呣 must not appear: $decoded", decoded.contains("呣"))
+        assertFalse("must be fully converted: $decoded", decoded.any { it in 'a'..'z' })
+        assertTrue("expected 我怎麼聽 reachable", dict.decodeCandidates("wozenmting").contains("我怎麼聽"))
+    }
+
+    @Test
     fun `known syllables resolve, unknown ones do not`() {
         assertTrue(dict.isSyllable("ni"))
         assertTrue(dict.isSyllable("hao"))
