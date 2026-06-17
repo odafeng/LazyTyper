@@ -74,7 +74,8 @@ object StyleProfile {
         if (s[i] !in SURNAMES || i + 2 > s.length || !isHan(s[i + 1])) return null
         if (isVocabWord(s.substring(i, i + 2), dict)) return null
         val cand = if (i + 3 <= s.length && isHan(s[i + 2])) s.substring(i, i + 3) else s.substring(i, i + 2)
-        val rejected = PARTICLES.any { cand.endsWith(it) } || isVocabWord(cand, dict)
+        // A name won't end in a particle or a bare grammatical char (高榮"的", 王主任"了").
+        val rejected = cand.last() in NAME_BAD_TAIL || PARTICLES.any { cand.endsWith(it) } || isVocabWord(cand, dict)
         return if (rejected) null else cand
     }
 
@@ -132,6 +133,7 @@ object StyleProfile {
     private const val COMMON_N = 24
     private const val NAMES_N = 10
     private const val NAME_MIN_HITS = 2 // a surname-led token must recur to count as a name
+    private const val NAME_BAD_TAIL = "的了是在也都有得過嗎呢說要會跟和或但就還" // chars a real name won't end on
     private const val EMOJI_N = 6
     private const val EXAMPLE_N = 5
     private const val EXAMPLE_MIN = 6
