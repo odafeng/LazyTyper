@@ -49,6 +49,7 @@ fun PunctuationPanel(
 
     Column(modifier = modifier.fillMaxWidth()) {
         WidthToggle(current = width, onSelect = { width = it })
+        DigitRow(width = width, onTap = onCommit)
         PunctuationGrid(glyphs = glyphs, onTap = onCommit)
         PanelActionRow(
             onBackspace = onBackspace,
@@ -95,6 +96,38 @@ private fun WidthToggle(
                         ).clickable { onSelect(entry) }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun DigitRow(
+    width: PunctuationWidth,
+    onTap: (String) -> Unit,
+) {
+    val digits =
+        if (width == PunctuationWidth.FULL) {
+            listOf("１", "２", "３", "４", "５", "６", "７", "８", "９", "０")
+        } else {
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        digits.forEach { d ->
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { onTap(d) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = d, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }
