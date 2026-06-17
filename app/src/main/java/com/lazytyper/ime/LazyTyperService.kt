@@ -166,9 +166,13 @@ class LazyTyperService :
                 ?.coerceToText(this)
                 ?.toString()
         if (!clip.isNullOrBlank()) clipboardHistory.add(clip)
-        // Only offer clipboard chips in a still-empty field; the moment there is any text they would
-        // just be clutter, so an existing-text field starts with none.
-        clipboardState.value = if (isFieldEmpty()) clipboardHistory.items() else emptyList()
+        // Only offer the chips right after the user copied something (clip is recent) AND the field is
+        // empty — so they show when useful (paste what you just copied) instead of nagging on every
+        // focus. After the freshness window they stop appearing on their own.
+        val justCopied =
+            manager?.primaryClipDescription?.timestamp
+                ?.let { System.currentTimeMillis() - it <= CLIP_RECENT_MS } ?: false
+        clipboardState.value = if (isFieldEmpty() && justCopied) clipboardHistory.items() else emptyList()
     }
 
     private fun isFieldEmpty(): Boolean {
@@ -315,6 +319,7 @@ class LazyTyperService :
         const val TAG = "LazyTyperService"
         const val MAX_LINE_SCAN = 1000
         const val CONTEXT_CHARS = 200 // text-before-cursor sent to the cloud refiner for tone matching
+        const val CLIP_RECENT_MS = 60_000L // only show clipboard chips within this long after copying
         const val STATUS_REFINING = "AI 整理中…" // shown after stop while waiting for the cloud cleanup
         const val STATUS_READY = "點擊麥克風開始說話" // idle prompt once the cleaned text is committed
     }
