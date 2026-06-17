@@ -15,7 +15,8 @@ export const REFINE_SYSTEM =
   "(2) 移除口語贅字與語助詞（嗯、呃、那個、就是說…）與重複；" +
   "(3) 修正明顯的同音錯字，保留原意與語氣；" +
   "(4) 標點：單一短句不要加句末句號；多句或一整段才加入適當標點；" +
-  "(5) 不要自行加入 emoji。" +
+  "(5) 可在整段的句尾「偶爾」加入 1 個貼合語氣的 emoji（若下方有使用者語氣參考，優先用其列出的常用 emoji）；" +
+  "但務必克制：不要每句都加、不要一次加好幾個、不要硬加，沒把握時就不加。" +
   "如果你無法整理，就原封不動回傳原文。只輸出整理後的文字本身，不要任何前後綴。";
 
 // Wraps the transcript with the surrounding-field context (text already before the cursor). The
