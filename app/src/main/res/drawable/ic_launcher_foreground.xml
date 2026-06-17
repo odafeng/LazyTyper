@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- "LT" monogram in champagne gold, centred within the adaptive-icon safe zone. -->
+    <!-- L: vertical stem + bottom foot -->
+    <path android:fillColor="#CBA86A" android:pathData="M22,30 H34 V78 H22 Z" />
+    <path android:fillColor="#CBA86A" android:pathData="M22,66 H50 V78 H22 Z" />
+    <!-- T: top bar + centred stem -->
+    <path android:fillColor="#CBA86A" android:pathData="M52,30 H86 V42 H52 Z" />
+    <path android:fillColor="#CBA86A" android:pathData="M64,30 H74 V78 H64 Z" />
+</vector>
