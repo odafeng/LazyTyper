@@ -26,7 +26,9 @@ class PinyinEngine(
 
     override fun pushKey(asciiKey: Char) {
         if (asciiKey in 'a'..'z') {
-            buffer.append(asciiKey)
+            // 'v' is never a real pinyin letter — accept it as the common ü-substitute (Sogou habit):
+            // lv→綠, nv→女, lve→略, jv→居… The dictionary keys ü as 'u', so normalise at the input edge.
+            buffer.append(if (asciiKey == 'v') 'u' else asciiKey)
         }
     }
 

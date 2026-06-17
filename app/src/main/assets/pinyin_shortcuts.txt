@@ -2,3 +2,4 @@ hsf	黃士峯
 shif	士峯
 sf	士峯
 gr	高榮
+nbn	能不能
