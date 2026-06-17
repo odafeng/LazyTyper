@@ -48,6 +48,15 @@ android {
         compose = true
     }
 
+    testOptions {
+        // Forward -Dstyle.input / -Dstyle.output to the forked unit-test JVM so the offline
+        // style-profile generator (tools/update-style.sh) can reach a chat-history file by path.
+        unitTests.all {
+            it.systemProperty("style.input", System.getProperty("style.input").orEmpty())
+            it.systemProperty("style.output", System.getProperty("style.output").orEmpty())
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
