@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import com.lazytyper.ime.emoji.EmojiKeywords
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.keymap.BopomofoPinyin
 import com.lazytyper.ime.voice.VoiceUiState
@@ -196,12 +197,25 @@ private fun PinyinPanel(
     val recomposeKey = tick
 
     Column {
+        // Context emoji: when the leading candidate is a word with a known emoji (開心 -> 😄), append
+        // "<word><emoji>" chips after the real candidates so they surface as the user types. These
+        // are UI-only, so [onSelect] commits the word (via the engine, which learns it) then the emoji.
+        val base = engine.candidates
+        val top = base.firstOrNull().orEmpty()
+        val emojis = if (top.isNotEmpty()) EmojiKeywords.emojisFor(top) else emptyList()
+        val enhanced = if (emojis.isEmpty()) base else base + emojis.map { top + it }
         CandidateBar(
             composing = engine.composing,
-            candidates = engine.candidates,
+            candidates = enhanced,
             onSelect = { index ->
-                val text = engine.selectCandidate(index)
-                if (text.isNotEmpty()) onCommit(text)
+                if (index < base.size) {
+                    val text = engine.selectCandidate(index)
+                    if (text.isNotEmpty()) onCommit(text)
+                } else {
+                    val word = engine.selectCandidate(0)
+                    if (word.isNotEmpty()) onCommit(word)
+                    onCommit(emojis[index - base.size])
+                }
                 tick++
             },
             clipboard = clipboard,
