@@ -26,9 +26,11 @@ class PinyinEngine(
 
     override fun pushKey(asciiKey: Char) {
         if (asciiKey in 'a'..'z') {
-            // 'v' is never a real pinyin letter — accept it as the common ü-substitute (Sogou habit):
-            // lv→綠, nv→女, lve→略, jv→居… The dictionary keys ü as 'u', so normalise at the input edge.
-            buffer.append(if (asciiKey == 'v') 'u' else asciiKey)
+            // 'v' is the ü-substitute ONLY right after an initial that takes ü (l/n/j/q/x): lv→綠,
+            // nv→女, jv→居. Anywhere else it's a literal letter (a lone v, tv, v2…), so leave it alone.
+            val prev = buffer.lastOrNull()
+            val ch = if (asciiKey == 'v' && prev != null && prev in U_INITIALS) 'u' else asciiKey
+            buffer.append(ch)
         }
     }
 
@@ -48,5 +50,10 @@ class PinyinEngine(
 
     override fun reset() {
         buffer.setLength(0)
+    }
+
+    private companion object {
+        // Initials whose ü is commonly typed as 'v' (Sogou habit): l/n/j/q/x. Only here does 'v'→'u'.
+        val U_INITIALS = setOf('l', 'n', 'j', 'q', 'x')
     }
 }

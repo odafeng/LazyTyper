@@ -87,9 +87,19 @@ class PinyinEngineTest {
     fun `v is accepted as the ü-substitute so lv,nv reach 綠,女`() {
         val engine = newEngine()
         type(engine, "lv")
-        assertEquals("lu", engine.composing) // 'v' normalised to the engine's 'u' ü-key
+        assertEquals("lu", engine.composing) // 'v' after l/n/j/q/x normalised to the 'u' ü-key
         assertTrue("lv should reach 綠", engine.candidates.contains("綠"))
         assertTrue("nv should reach 女", candidatesOf("nv").contains("女"))
+    }
+
+    @Test
+    fun `v stays a literal letter outside the ü context`() {
+        val lone = newEngine()
+        type(lone, "v")
+        assertEquals("v", lone.composing) // lone v is not after an ü-initial → kept
+        val tv = newEngine()
+        type(tv, "tv")
+        assertEquals("tv", tv.composing) // v after 't' is literal (e.g. TV)
     }
 
     private fun decodeTop(text: String): String {
