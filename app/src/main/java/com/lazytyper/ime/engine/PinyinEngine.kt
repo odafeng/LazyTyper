@@ -13,10 +13,16 @@ package com.lazytyper.ime.engine
  */
 class PinyinEngine(
     private val dict: PinyinDictionary,
-    // Called with each committed candidate so an on-device learner can adapt future ranking.
-    private val onWordCommitted: (String) -> Unit = {},
+    // Called when the user commits a candidate so an on-device learner can adapt future ranking:
+    // (word just before this one, the committed word, a learning weight that grows the further
+    // down the bar the user had to reach — i.e. the more wrong the engine's top guess was).
+    private val onWordCommitted: (prev: String, word: String, rankWeight: Int) -> Unit = { _, _, _ -> },
 ) : ImeEngine {
     private val buffer = StringBuilder()
+
+    // The previous committed word, fed back as bigram context so ranking follows what the user
+    // just typed. Reset on [reset] so context never leaks across text fields.
+    private var lastCommitted = ""
 
     override val composing: String
         get() = buffer.toString()
@@ -28,7 +34,7 @@ class PinyinEngine(
             // Decode with 'v' read as the ü-substitute after l/n/j/q/x (lv→綠, nv→女), but ALSO keep
             // the literal raw text (lv, tv…) reachable as a candidate so a real "lv" can be committed.
             val normalized = normalizeUmlaut(raw)
-            val decoded = dict.decodeCandidates(normalized)
+            val decoded = dict.decodeCandidates(normalized, prevContext = contextKey(lastCommitted))
             return if (normalized != raw) (decoded + raw).distinct() else decoded
         }
 
@@ -58,16 +64,28 @@ class PinyinEngine(
         if (buffer.isEmpty()) return ""
         val chosen = candidates.getOrNull(index) ?: return ""
         buffer.setLength(0)
-        onWordCommitted(chosen)
+        // The deeper the picked candidate, the more the engine mis-ranked it -> learn it harder.
+        val rankWeight = (1 + index).coerceAtMost(MAX_RANK_WEIGHT)
+        onWordCommitted(contextKey(lastCommitted), chosen, rankWeight)
+        lastCommitted = chosen
         return chosen
     }
 
     override fun reset() {
         buffer.setLength(0)
+        lastCommitted = ""
+    }
+
+    /** Use the last commit as context only when it is a short Hanzi word, never a dictated sentence. */
+    private fun contextKey(s: String): String {
+        val isShortHanzi = s.length in 1..MAX_CONTEXT_LEN && s.none { it in 'a'..'z' || it in 'A'..'Z' }
+        return if (isShortHanzi) s else ""
     }
 
     private companion object {
         // Initials whose ü is commonly typed as 'v' (Sogou habit): l/n/j/q/x. Only here does 'v'→'u'.
         val U_INITIALS = setOf('l', 'n', 'j', 'q', 'x')
+        const val MAX_RANK_WEIGHT = 6 // cap the wrong-guess learning boost so one pick can't dominate
+        const val MAX_CONTEXT_LEN = 4 // only short committed words seed bigram context
     }
 }

@@ -25,6 +25,9 @@ class PinyinDictionary(
     // On-device self-learning bonus for a Hanzi word the user often picks (added on top of the
     // static score, only-boost). Defaults to none so the class stays Android-free + unit-testable.
     private val userBoost: (String) -> Double = { 0.0 },
+    // On-device self-learning bonus for emitting a word right after the previous one the way THIS
+    // user habitually does (黃->士峯). Same only-boost contract as [userBoost]; defaults to none.
+    private val userBigramBoost: (String, String) -> Double = { _, _ -> 0.0 },
     // Exact-key custom shortcuts (latin key -> ordered Hanzi candidates), e.g. hsf -> 黃士峯. When
     // the whole buffer equals a key these lead the candidate bar verbatim, above every decode path.
     private val shortcuts: Map<String, List<String>> = emptyMap(),
@@ -179,6 +182,9 @@ class PinyinDictionary(
     fun decodeCandidates(
         buffer: String,
         limit: Int = MAX_ALTERNATIVES,
+        // The previously committed word, used as bigram context for THIS buffer's first word so
+        // ranking adapts to what the user typed a moment ago (commit 黃, then "shifeng" -> 士峯).
+        prevContext: String = "",
     ): List<String> {
         if (buffer.isEmpty()) return emptyList()
 
@@ -205,19 +211,21 @@ class PinyinDictionary(
         // last syllable is that lone initial, reinterpret it as an initial-letter remainder and
         // surface those mixed WORD predictions FIRST, above the literal "怎呣" char-by-char combo.
         val loneHead = loneTrailingInitialHead(buffer, decodeSyllablePath(buffer))
-        if (loneHead != null) MixedDecoder(loneHead, buffer.substring(loneHead.length)).predictInto(out, limit)
+        if (loneHead != null) {
+            MixedDecoder(loneHead, buffer.substring(loneHead.length), prevContext).predictInto(out, limit)
+        }
 
-        bareInterjection(buffer, out, limit)
+        bareInterjection(buffer, out, limit, prevContext)
 
         // Mixed full-pinyin + trailing-initials WORD prediction (P1): when the buffer ends in
         // an initial-letter remainder (e.g. "xiw"->希望, "jued"->覺得) the user means a word, so
         // the best-ranked mixed prediction LEADS as candidate 0; the literal whole-buffer decode
         // ("西w") is still added below and stays selectable further down the bar.
         if (matchedLen > 0 && tail.isNotEmpty()) {
-            MixedDecoder(buffer.substring(0, matchedLen), tail).predictInto(out, limit)
+            MixedDecoder(buffer.substring(0, matchedLen), tail, prevContext).predictInto(out, limit)
         }
 
-        if (matchedLen == 0) composeInitials(buffer, out, limit)
+        if (matchedLen == 0) composeInitials(buffer, out, limit, prevContext)
 
         // 首字母簡拼: when the buffer does NOT fully decode as pinyin (a latin tail remains)
         // but matches an initials word, that pure-initials intent leads; a fully-decoded
@@ -226,7 +234,7 @@ class PinyinDictionary(
 
         if (matchedLen > 0) {
             val head = buffer.substring(0, matchedLen)
-            val best = viterbi(head)
+            val best = viterbi(head, prevContext)
             // The literal whole-buffer decode: candidate 0 for a fully-decoded buffer, and kept
             // available below the mixed prediction otherwise so committing it never surprises the
             // user and an in-progress fragment ("nihaoz"->你好z) is preserved.
@@ -258,9 +266,10 @@ class PinyinDictionary(
         buffer: String,
         out: LinkedHashSet<String>,
         limit: Int,
+        prevContext: String,
     ) {
         if (buffer == "m" || buffer == "n") {
-            MixedDecoder("", buffer).predictInto(out, limit)
+            MixedDecoder("", buffer, prevContext).predictInto(out, limit)
             addPrefixPredictions(buffer, out, limit)
         }
     }
@@ -274,9 +283,10 @@ class PinyinDictionary(
         buffer: String,
         out: LinkedHashSet<String>,
         limit: Int,
+        prevContext: String,
     ) {
         if (buffer.length >= 2 && buffer.all { it in 'a'..'z' }) {
-            MixedDecoder("", buffer).predictInto(out, limit)
+            MixedDecoder("", buffer, prevContext).predictInto(out, limit)
         }
     }
 
@@ -300,7 +310,7 @@ class PinyinDictionary(
      * "shuowsm"->{...,說我什麼}. Bundled like [Dp] so its helpers stay off the public surface;
      * up to [MIXED_BEAM] partial paths per position let different readings co-exist.
      */
-    private inner class MixedDecoder(head: String, tail: String) {
+    private inner class MixedDecoder(head: String, tail: String, private val prevContext: String = "") {
         private val tokens: List<Token> = buildTokens(head, tail).orEmpty()
         private val n = tokens.size
         private val beams = arrayOfNulls<MutableList<MixedPath>>(n + 1)
@@ -342,7 +352,7 @@ class PinyinDictionary(
 
         private fun decode(): List<String> {
             if (n == 0) return emptyList()
-            beams[0] = mutableListOf(MixedPath("", 0.0, ""))
+            beams[0] = mutableListOf(MixedPath("", 0.0, prevContext))
             for (i in 0 until n) {
                 val here = prune(beams[i] ?: continue)
                 // Branch over the top-K single Hanzi for this token (not just the most frequent),
@@ -381,7 +391,9 @@ class PinyinDictionary(
             // lets 還-不錯 / 覺得-你 outrank the unigram-greedy combo without per-phrase tuning;
             // the user bonus then floats words this user keeps picking to the top.
             for (path in here) {
-                val score = path.score + delta + bigramBonus(path.lastWord, hanzi) + userBoost(hanzi)
+                val score =
+                    path.score + delta + bigramBonus(path.lastWord, hanzi) + userBoost(hanzi) +
+                        userBigramBoost(path.lastWord, hanzi)
                 target.add(MixedPath(path.text + hanzi, score, hanzi))
             }
         }
@@ -492,13 +504,16 @@ class PinyinDictionary(
      * higher-scoring transition. Falls back to the single best Hanzi per syllable so any
      * all-valid-syllable buffer fully decodes.
      */
-    private fun viterbi(head: String): Decoded = Dp(head).run()
+    private fun viterbi(
+        head: String,
+        prevContext: String = "",
+    ): Decoded = Dp(head, prevContext).run()
 
     /**
      * Mutable DP state for one [viterbi] run, bundled so the relaxation helpers need no
      * long array-passing parameter lists.
      */
-    private inner class Dp(private val head: String) {
+    private inner class Dp(private val head: String, private val prevContext: String = "") {
         private val n = head.length
         private val score = DoubleArray(n + 1) { Double.NEGATIVE_INFINITY }
         private val text = arrayOfNulls<String>(n + 1)
@@ -506,7 +521,9 @@ class PinyinDictionary(
 
         fun run(): Decoded {
             score[0] = 0.0
-            text[0] = ""
+            // Boundary word for the first transition's bigram context (never emitted by reconstruct,
+            // which stops above position 0); empty = sentence start, as before.
+            text[0] = prevContext
             for (i in 0 until n) {
                 if (score[i] == Double.NEGATIVE_INFINITY) continue
                 fromPosition(i)
@@ -564,7 +581,8 @@ class PinyinDictionary(
             for (entry in entries.take(VITERBI_TOPK)) {
                 val s =
                     score[i] + (ln(entry.freq.toDouble()) - logTotal) + bonus +
-                        bigramBonus(prev, entry.hanzi) + userBoost(entry.hanzi)
+                        bigramBonus(prev, entry.hanzi) + userBoost(entry.hanzi) +
+                        userBigramBoost(prev, entry.hanzi)
                 if (s > score[j]) {
                     score[j] = s
                     text[j] = entry.hanzi
@@ -772,6 +790,7 @@ class PinyinDictionary(
             bigramsText: String = "",
             shortcutsText: String = "",
             userBoost: (String) -> Double = { 0.0 },
+            userBigramBoost: (String, String) -> Double = { _, _ -> 0.0 },
         ): PinyinDictionary {
             val syllables = syllablesText.trim().split(' ').filter { it.isNotEmpty() }.toHashSet()
             val words = HashMap<String, MutableList<Entry>>()
@@ -784,6 +803,7 @@ class PinyinDictionary(
                 words,
                 parseLanguageModel(unigramsText, bigramsText),
                 userBoost,
+                userBigramBoost,
                 parseShortcuts(shortcutsText),
             )
         }

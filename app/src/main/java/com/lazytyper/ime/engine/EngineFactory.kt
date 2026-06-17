@@ -51,6 +51,7 @@ object EngineFactory {
                     bigramsText = bigrams,
                     shortcutsText = shortcuts,
                     userBoost = userLexicon::boost,
+                    userBigramBoost = userLexicon::bigramBoost,
                 ),
                 onWordCommitted = userLexicon::record,
             )

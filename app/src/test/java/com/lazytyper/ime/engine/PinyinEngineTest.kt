@@ -6,13 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PinyinEngineTest {
-    private fun newEngine(): PinyinEngine =
+    private fun newEngine(onCommit: (String, String, Int) -> Unit = { _, _, _ -> }): PinyinEngine =
         PinyinEngine(
             PinyinDictionary.fromAssets(
                 loadAsset("pinyin_syllables.txt"),
                 loadAsset("pinyin_words.txt"),
                 loadAsset("pinyin_words_extra.txt"),
             ),
+            onWordCommitted = onCommit,
         )
 
     private fun type(
@@ -158,6 +159,44 @@ class PinyinEngineTest {
         type(engine, "guo")
         assertEquals("", engine.selectCandidate(999))
         assertEquals("guo", engine.composing)
+    }
+
+    @Test
+    fun `commit reports a rank weight that grows with how deep the pick was`() {
+        val events = mutableListOf<Triple<String, String, Int>>()
+        val engine = newEngine { prev, word, w -> events.add(Triple(prev, word, w)) }
+        // Accepting candidate 0 is the weakest signal.
+        type(engine, "nihao")
+        engine.selectCandidate(0)
+        assertEquals(Triple("", "你好", 1), events.last())
+        // Scrolling down to index 3 means the engine mis-ranked it -> stronger learning weight.
+        type(engine, "shi")
+        engine.selectCandidate(3)
+        assertEquals(4, events.last().third)
+    }
+
+    @Test
+    fun `the previous commit is threaded back as bigram context`() {
+        val events = mutableListOf<Triple<String, String, Int>>()
+        val engine = newEngine { prev, word, w -> events.add(Triple(prev, word, w)) }
+        type(engine, "nihao")
+        engine.selectCandidate(0)
+        type(engine, "nihao")
+        engine.selectCandidate(0)
+        // Second commit sees the first committed word as its context.
+        assertEquals("你好", events.last().first)
+    }
+
+    @Test
+    fun `reset drops the carried context`() {
+        val events = mutableListOf<Triple<String, String, Int>>()
+        val engine = newEngine { prev, word, w -> events.add(Triple(prev, word, w)) }
+        type(engine, "nihao")
+        engine.selectCandidate(0)
+        engine.reset()
+        type(engine, "nihao")
+        engine.selectCandidate(0)
+        assertEquals("", events.last().first)
     }
 
     private fun loadAsset(name: String): String =

@@ -314,6 +314,24 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `user bigram boost re-ranks the next word by the previously committed one`() {
+        // 時間 vs 事件 share key "shijian"; the corpus default for the bare key is 事件. Once the user
+        // has habitually typed 時間 right after 一點, that learned pairing must float it to the top —
+        // but ONLY when 一點 is the preceding committed word, not in general.
+        val learned =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                loadAsset("pinyin_words_extra.txt"),
+                unigramsText = loadAsset("pinyin_unigrams.txt"),
+                bigramsText = loadAsset("pinyin_bigrams.txt"),
+                userBigramBoost = { prev, curr -> if (prev == "一點" && curr == "時間") 10.0 else 0.0 },
+            )
+        assertTrue("時間 should not lead without context", learned.decodeCandidates("shijian").first() != "時間")
+        assertEquals("時間", learned.decodeCandidates("shijian", prevContext = "一點").first())
+    }
+
+    @Test
     fun `bigram re-ranks a long full-pinyin sentence by context`() {
         // 一點時間: 時間 and 事件 share the key "shijian"; only context (after 一點) picks 時間.
         assertEquals("一點時間", dict.decodeCandidates("yidianshijian").first())
