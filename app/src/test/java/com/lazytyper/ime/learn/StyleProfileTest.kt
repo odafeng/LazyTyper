@@ -30,7 +30,8 @@ class StyleProfileTest {
         // 高 is a surname but 高興 is a common word; it must NOT be listed under names.
         val text = "今天好高興喔我們去吃飯啦真的很高興\n".repeat(6)
         val profile = StyleProfile.build(text, dict)
-        assertFalse("高興 should not be flagged as a name:\n$profile", profile.contains("名稱") && profile.contains("高興"))
+        val namesLine = profile.lineSequence().firstOrNull { it.contains("人名/專名") }.orEmpty()
+        assertFalse("高興 should not be flagged as a name:\n$profile", namesLine.contains("高興"))
     }
 
     @Test
