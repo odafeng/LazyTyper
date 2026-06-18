@@ -3,3 +3,85 @@ shif	士峯
 sf	士峯
 gr	高榮
 nbn	能不能
+wsm	為什麼
+mgx	沒關係
+# --- 使用者指定捷徑 ---
+rh	然後
+yix	一下
+qingl	情勒
+juying	巨嬰
+nmx	那瑪夏
+# --- 連接詞 / 語助 (initials/混合) ---
+ks	可是
+ky	可以
+yw	因為
+sy	所以
+ds	但是
+bg	不過
+js	就是
+jss	就是說
+hs	還是
+fz	反正
+qs	其實
+bh	不會
+# --- 疑問 / 指稱 ---
+zm	怎麼
+zmb	怎麼辦
+zms	怎麼說
+sm	什麼
+wm	我們
+nm	你們
+tm	他們
+nl	哪裡
+sj	時間
+# --- 禮貌用語 ---
+xx	謝謝
+xxn	謝謝你
+bkq	不客氣
+dbq	對不起
+bhys	不好意思
+mwt	沒問題
+# --- 時間 ---
+jt	今天
+mt	明天
+zt	昨天
+ht	後天
+qt	前天
+xq	星期
+xz	現在
+gg	剛剛
+ms	馬上
+yx	一些
+# --- 稱謂 / 關係 ---
+dj	大家
+zj	自己
+py	朋友
+lp	老婆
+lg	老公
+bb	寶寶
+mm	媽媽
+# --- 地名 (台灣) ---
+gx	高雄
+tb	台北
+tn	台南
+tz	台中
+ty	桃園
+xb	新北
+# --- 工作 / 事務 ---
+gz	工作
+gs	公司
+kh	客戶
+hy	會議
+wt	問題
+jh	計畫
+# --- 口語 / 網路用語 ---
+xs	笑死
+wl	無聊
+zd	知道
+bzd	不知道
+zdl	知道了
+hd	好的
+# --- 醫療常用 ---
+jc	檢查
+mz	麻醉
+zl	治療

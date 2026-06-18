@@ -29,6 +29,27 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `curated phrase shortcuts surface their phrase as candidate 0`() {
+        // A representative sample across the keying styles: user-given keys plus added phrases.
+        val expectations =
+            mapOf(
+                "rh" to "然後",
+                "yix" to "一下",
+                "qingl" to "情勒",
+                "juying" to "巨嬰",
+                "nmx" to "那瑪夏",
+                "zm" to "怎麼",
+                "xx" to "謝謝",
+                "bhys" to "不好意思",
+                "gx" to "高雄",
+                "bzd" to "不知道",
+            )
+        for ((key, phrase) in expectations) {
+            assertEquals("$key should lead with $phrase", phrase, dict.decodeCandidates(key).first())
+        }
+    }
+
+    @Test
     fun `fuzzy 平翹舌 surfaces the intended word as a reachable candidate`() {
         // zongguo (z for zh) should still reach 中國; zhongguo stays the precise reading.
         assertTrue("zongguo should reach 中國", dict.decodeCandidates("zongguo").contains("中國"))
