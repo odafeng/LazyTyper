@@ -23,6 +23,7 @@ object EngineFactory {
     private const val UNIGRAMS_ASSET = "pinyin_unigrams.txt"
     private const val BIGRAMS_ASSET = "pinyin_bigrams.txt"
     private const val SHORTCUTS_ASSET = "pinyin_shortcuts.txt"
+    private const val ENGLISH_WORDS_ASSET = "english_words.txt"
 
     fun create(context: Context): ImeEngine {
         val dataDir = chewingDataDir(context)
@@ -69,6 +70,7 @@ object EngineFactory {
                 unigramsText = readOptionalAsset(context, UNIGRAMS_ASSET),
                 bigramsText = readOptionalAsset(context, BIGRAMS_ASSET),
                 shortcutsText = readOptionalAsset(context, SHORTCUTS_ASSET),
+                englishWordsText = readOptionalAsset(context, ENGLISH_WORDS_ASSET),
                 userBoost = userBoost,
                 userBigramBoost = userBigramBoost,
             )

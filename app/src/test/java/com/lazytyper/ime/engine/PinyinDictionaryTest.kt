@@ -386,6 +386,36 @@ class PinyinDictionaryTest {
         assertTrue(cands.size > 1)
     }
 
+    @Test
+    fun `english typo is corrected when the buffer is not pinyin`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "the\nreceive\nhello\nworld\nname",
+            )
+        // recieve does not tile as Pinyin -> the single-edit correction leads the bar.
+        assertEquals("receive", d.decodeCandidates("recieve").first())
+        // a correctly-typed English word that is not Pinyin leads as itself.
+        assertEquals("hello", d.decodeCandidates("hello").first())
+    }
+
+    @Test
+    fun `english correction never displaces a clean pinyin decode`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "the\nreceive\nhello\nworld\nname",
+            )
+        // 你好 stays candidate 0 even with English loaded; pinyin input is untouched.
+        assertEquals("你好", d.decodeCandidates("nihao").first())
+        // "name" tiles as pinyin, so the Chinese guess leads and the English word is only offered below.
+        val name = d.decodeCandidates("name")
+        assertNotEquals("English must not lead a tiling buffer", "name", name.first())
+        assertTrue("name should still be reachable in $name", name.contains("name"))
+    }
+
     private fun loadAsset(name: String): String =
         requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) {
             "$name test fixture missing"
