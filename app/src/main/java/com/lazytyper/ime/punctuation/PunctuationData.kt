@@ -28,19 +28,20 @@ object PunctuationData {
         )
 
     /**
-     * Text/character arrows. Width-agnostic (the same Unicode glyph in either mode), so they are
-     * appended to whichever set is showing rather than duplicated into [full] / [half].
+     * Text symbols (arrows, stars, squares). Width-agnostic — the same Unicode glyph in either
+     * mode — so they are appended to whichever set is showing rather than duplicated into
+     * [full] / [half].
      */
-    val arrows =
+    val symbols =
         listOf(
-            "→", "←", "↑", "↓", "↔", "↕", "↖", "↗", "↘", "↙",
-            "⇒", "⇐", "⇑", "⇓", "⇔", "⇄",
+            "→", "←", "↑", "↓", "↔",
+            "★", "☆", "■", "□",
         )
 
-    /** Glyphs for a width, in display order; the arrows trail the width-specific set. */
+    /** Glyphs for a width, in display order; the symbols trail the width-specific set. */
     fun glyphsFor(width: PunctuationWidth): List<String> =
         when (width) {
-            PunctuationWidth.HALF -> half + arrows
-            PunctuationWidth.FULL -> full + arrows
+            PunctuationWidth.HALF -> half + symbols
+            PunctuationWidth.FULL -> full + symbols
         }
 }
