@@ -14,8 +14,12 @@ export async function transcribe(audio: Buffer, mime: string): Promise<string> {
   const bytes = audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength) as ArrayBuffer;
   form.append("file", new Blob([bytes], { type: mime }), `audio.${ext}`);
   form.append("model", GROQ_MODEL);
-  // Mandarin; Whisper may emit Simplified — the Claude refine step converts to Traditional.
-  form.append("language", "zh");
+  // No forced language by default: Whisper is multilingual, and pinning "zh" makes it render English
+  // in 中英混講 as Chinese homophones. Leaving it unset lets Whisper handle code-switching; set
+  // GROQ_LANGUAGE only if a single fixed language is ever wanted. (Simplified output is fine — the
+  // app's refine step converts to Traditional.)
+  const lang = process.env.GROQ_LANGUAGE;
+  if (lang) form.append("language", lang);
   form.append("response_format", "json");
   form.append("temperature", "0");
 

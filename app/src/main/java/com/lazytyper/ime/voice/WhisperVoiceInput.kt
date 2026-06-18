@@ -140,7 +140,10 @@ class WhisperVoiceInput(
     private suspend fun transcribe(file: File): String =
         withContext(Dispatchers.IO) {
             val b64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-            val payload = JSONObject().put("audio", b64).put("mime", "audio/mp4").toString()
+            // transcribeOnly: get the raw multilingual transcript back; the app's own refine pass
+            // (with the user's style profile + cursor context) then cleans it.
+            val payload =
+                JSONObject().put("audio", b64).put("mime", "audio/mp4").put("transcribeOnly", true).toString()
             val request =
                 Request.Builder()
                     .url(config.backendUrl.trimEnd('/') + "/api/voice")

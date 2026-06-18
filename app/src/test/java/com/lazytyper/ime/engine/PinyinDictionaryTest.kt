@@ -386,6 +386,51 @@ class PinyinDictionaryTest {
         assertTrue(cands.size > 1)
     }
 
+    @Test
+    fun `english typo is corrected when the buffer is not pinyin`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "the\nreceive\nhello\nworld\nname",
+            )
+        // recieve does not tile as Pinyin -> the single-edit correction leads the bar.
+        assertEquals("receive", d.decodeCandidates("recieve").first())
+        // a correctly-typed English word that is not Pinyin leads as itself.
+        assertEquals("hello", d.decodeCandidates("hello").first())
+    }
+
+    @Test
+    fun `english correction never displaces a clean pinyin decode`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "the\nreceive\nhello\nworld\nname",
+            )
+        // 你好 stays candidate 0 even with English loaded; pinyin input is untouched.
+        assertEquals("你好", d.decodeCandidates("nihao").first())
+        // "name" tiles as pinyin, so the Chinese guess leads and the English word is only offered below.
+        val name = d.decodeCandidates("name")
+        assertNotEquals("English must not lead a tiling buffer", "name", name.first())
+        assertTrue("name should still be reachable in $name", name.contains("name"))
+    }
+
+    @Test
+    fun `a high-frequency custom word leads its pinyin key and joins decoding`() {
+        // Mirrors how EngineFactory merges user custom words: a high-freq extra entry on top of the
+        // base list. With a real pinyin key it must lead that key (here shijian -> 屎間 over 時間/事件).
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                "shijian\t屎間\t100000",
+            )
+        assertEquals("屎間", d.decodeCandidates("shijian").first())
+        // Untouched keys are unaffected by the custom entry.
+        assertEquals("你好", d.decodeCandidates("nihao").first())
+    }
+
     private fun loadAsset(name: String): String =
         requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) {
             "$name test fixture missing"

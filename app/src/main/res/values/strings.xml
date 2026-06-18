@@ -29,4 +29,10 @@
     <string name="settings_style_absent">尚未匯入，語音整理使用通用語氣</string>
     <string name="settings_style_clear">清除已學語氣</string>
     <string name="settings_style_cleared">已清除語氣側寫</string>
+
+    <string name="settings_words_section">自訂常用詞</string>
+    <string name="settings_words_hint">每行一個，格式為「拼音 詞」，例如：\nwutong 無痛\nhulishi 護理師\n儲存後切回鍵盤即生效，輸入該拼音時會優先出現。</string>
+    <string name="settings_words_label">自訂常用詞（每行：拼音 詞）</string>
+    <string name="settings_words_save">儲存自訂詞</string>
+    <string name="settings_words_saved">已儲存自訂詞</string>
 </resources>

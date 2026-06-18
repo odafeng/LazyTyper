@@ -32,6 +32,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(200).json({ text: "", raw: "" });
       return;
     }
+    // Transcribe-only: the app runs its own refine pass (with the user's style + cursor context),
+    // so skip the server-side Claude cleanup and return just the raw multilingual transcript.
+    if (req.body?.transcribeOnly === true) {
+      res.status(200).json({ text: raw, raw });
+      return;
+    }
     const text = safeRefine(raw, await complete(REFINE_SYSTEM, raw));
     res.status(200).json({ text, raw });
   } catch (e) {

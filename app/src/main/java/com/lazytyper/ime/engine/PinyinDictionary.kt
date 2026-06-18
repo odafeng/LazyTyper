@@ -31,6 +31,10 @@ class PinyinDictionary(
     // Exact-key custom shortcuts (latin key -> ordered Hanzi candidates), e.g. hsf -> 黃士峯. When
     // the whole buffer equals a key these lead the candidate bar verbatim, above every decode path.
     private val shortcuts: Map<String, List<String>> = emptyMap(),
+    // Frequency-ranked common English vocabulary (most frequent first) backing the English typo
+    // corrector — users often dictate the odd English word inside a Pinyin session. Empty = no
+    // correction, so the class stays Android-free + unit-testable.
+    private val englishWords: List<String> = emptyList(),
 ) {
     /** One Hanzi reading of a pinyin key together with its corpus frequency. */
     data class Entry(val hanzi: String, val freq: Long)
@@ -303,6 +307,14 @@ class PinyinDictionary(
 
         // Prefix prediction: complete a partial trailing word so the user sees likely words.
         addPrefixPredictions(buffer, out, limit)
+
+        // 英文 typo 校正: a Pinyin session often carries the odd English word. Only computed when the
+        // buffer leaves a latin tail (didn't fully decode) or is itself a dictionary word, so pure
+        // Pinyin input pays nothing. The corrected word LEADS only when the buffer "doesn't look like
+        // Pinyin" — i.e. either an exact English word, or the Pinyin paths produced NO clean
+        // all-Chinese reading (recieve -> receive, since the 'v' blocks any conversion). When a clean
+        // Chinese decode exists (xiw -> 希望) it stays candidate 0 and English is appended far below.
+        applyEnglishCorrections(buffer, tail.isNotEmpty(), out, limit)
 
         if (out.isEmpty()) out.add(buffer)
         return out.toList().take(limit)
@@ -800,6 +812,81 @@ class PinyinDictionary(
         return out.toList().take(minOf(TYPO_CAP, limit))
     }
 
+    /**
+     * Word -> frequency rank for the English vocabulary (0 = most frequent). The asset is already
+     * ordered by descending frequency, so the line index IS the rank — corrections sort by it.
+     */
+    private val englishRank: Map<String, Int> =
+        englishWords.asSequence().withIndex().associate { (i, w) -> w to i }
+
+    /**
+     * English typo corrections for the whole [buffer] (Damerau distance-1, Norvig-style): the word
+     * itself when correctly spelt leads, followed by every dictionary word one edit away, ranked by
+     * frequency and capped. Empty when no English vocabulary is loaded, the buffer is too short, or
+     * it holds a non-letter. Single-edit covers the canonical typos — transposition (recieve ->
+     * receive), substitution (teh -> the/ten), insertion and deletion — cheaply on every keystroke.
+     */
+    private fun englishCorrections(
+        buffer: String,
+        limit: Int,
+    ): List<String> {
+        if (englishRank.isEmpty() || buffer.length < ENGLISH_MIN_LEN) return emptyList()
+        if (buffer.any { it !in 'a'..'z' }) return emptyList()
+        val out = LinkedHashSet<String>()
+        if (buffer in englishRank) out.add(buffer)
+        englishEdits1(buffer).asSequence()
+            .filter { it != buffer && it in englishRank }
+            .sortedBy { englishRank.getValue(it) }
+            .take(ENGLISH_CORRECTION_CAP)
+            .forEach(out::add)
+        return out.toList().take(minOf(ENGLISH_CORRECTION_CAP, limit))
+    }
+
+    /**
+     * Folds English typo corrections for [buffer] into the already-built candidate set [out]. Leads
+     * the bar (rebuilds [out] with the corrections first) when the buffer doesn't look like Pinyin —
+     * an exact dictionary word, or [hasTail] with no clean all-Chinese reading among the existing
+     * candidates; otherwise appends them far below so a clean Pinyin decode keeps candidate 0. Only
+     * runs when there is a latin tail or the buffer is itself a known word, so pure Pinyin pays nothing.
+     */
+    private fun applyEnglishCorrections(
+        buffer: String,
+        hasTail: Boolean,
+        out: LinkedHashSet<String>,
+        limit: Int,
+    ) {
+        if (!hasTail && buffer !in englishRank) return
+        val english = englishCorrections(buffer, limit)
+        if (english.isEmpty()) return
+        val exactEnglish = english.first() == buffer
+        val hasHanziDecode = out.any { s -> s.isNotEmpty() && s.none { it in 'a'..'z' } }
+        if (hasTail && (exactEnglish || !hasHanziDecode)) {
+            val reordered = LinkedHashSet<String>(english).apply { addAll(out) }
+            out.clear()
+            out.addAll(reordered)
+        } else {
+            english.forEach(out::add)
+        }
+    }
+
+    /** Every string one Damerau edit (delete/transpose/replace/insert) away from [word]. */
+    private fun englishEdits1(word: String): Set<String> {
+        val out = HashSet<String>()
+        for (i in 0..word.length) {
+            for (c in 'a'..'z') out.add(word.substring(0, i) + c + word.substring(i)) // insertions
+        }
+        for (i in word.indices) {
+            out.add(word.substring(0, i) + word.substring(i + 1)) // deletions
+            for (c in 'a'..'z') {
+                if (c != word[i]) out.add(word.substring(0, i) + c + word.substring(i + 1)) // replacements
+            }
+            if (i < word.length - 1) {
+                out.add(word.substring(0, i) + word[i + 1] + word[i] + word.substring(i + 2)) // transpositions
+            }
+        }
+        return out
+    }
+
     companion object {
         private const val HANZI_SEG_MAX = 4 // longest Hanzi word tried when segmenting written text
         private const val HAN_FIRST = 0x4E00 // CJK Unified Ideographs block, used to spot Hanzi runs
@@ -826,6 +913,8 @@ class PinyinDictionary(
         private const val TYPO_VARIANTS = 3 // best correction buffers whose homophones are surfaced
         private const val TYPO_HOMOPHONES = 4 // top homophones taken from each correction buffer
         private const val FUZZY_MAX_LEN = 14 // skip fuzzy/typo work on long buffers to stay snappy
+        private const val ENGLISH_MIN_LEN = 2 // shortest buffer the English corrector considers
+        private const val ENGLISH_CORRECTION_CAP = 5 // English suggestions surfaced per buffer
 
         /**
          * Builds a dictionary from the raw asset texts. Pure string parsing, no JSON
@@ -844,6 +933,7 @@ class PinyinDictionary(
             unigramsText: String = "",
             bigramsText: String = "",
             shortcutsText: String = "",
+            englishWordsText: String = "",
             userBoost: (String) -> Double = { 0.0 },
             userBigramBoost: (String, String) -> Double = { _, _ -> 0.0 },
         ): PinyinDictionary {
@@ -860,7 +950,21 @@ class PinyinDictionary(
                 userBoost,
                 userBigramBoost,
                 parseShortcuts(shortcutsText),
+                parseEnglishWords(englishWordsText),
             )
+        }
+
+        /**
+         * Parses the English vocabulary asset: one lowercase word per line, ordered by descending
+         * frequency (line order = rank). Blank lines and any non-letter tokens are dropped so the
+         * corrector only ever proposes clean words.
+         */
+        private fun parseEnglishWords(text: String): List<String> {
+            if (text.isBlank()) return emptyList()
+            return text.lineSequence()
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() && it.all { c -> c in 'a'..'z' } }
+                .toList()
         }
 
         /**

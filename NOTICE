@@ -21,3 +21,11 @@ Polyphone single-character readings
 Some single-character pinyin readings in pinyin_words_extra.txt were derived
 from mozillazg/pinyin-data (https://github.com/mozillazg/pinyin-data),
 which is MIT-licensed.
+
+English vocabulary (typo correction)
+------------------------------------
+app/src/main/assets/english_words.txt is the frequency-ordered common-English
+word list from first20hours/google-10000-english
+(https://github.com/first20hours/google-10000-english), which is MIT-licensed
+and derived from Google's Trillion Word Corpus. It backs the English typo
+corrector used while typing the occasional English word in Pinyin mode.

@@ -1923,3 +1923,10 @@ zen	怎	5000
 wuliao	無聊	30000
 haibucuo	還不錯	3000
 haibuzhidao	還不知道	5000
+# --- 醫療常用詞: 加入以便快速輸入 ---
+hulishi	護理師	50000
+jianjian	健檢	30000
+changjing	腸鏡	30000
+dachangjing	大腸鏡	30000
+wutongchangjing	無痛腸鏡	10000
+wutong	無痛	20000

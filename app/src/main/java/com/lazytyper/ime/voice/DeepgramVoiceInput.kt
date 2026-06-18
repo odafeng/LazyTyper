@@ -346,7 +346,7 @@ class DeepgramVoiceInput(
         const val CUE_VOLUME = 70 // start-beep loudness (0-100)
         const val CUE_MS = 120
         const val DEEPGRAM_WS_URL =
-            "wss://api.deepgram.com/v1/listen?model=nova-2&language=zh" +
+            "wss://api.deepgram.com/v1/listen?model=nova-3&language=zh-TW" +
                 "&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&punctuate=true"
 
         // Empty while listening — the pulsing red mic is the only cue (no live transcript shown).
