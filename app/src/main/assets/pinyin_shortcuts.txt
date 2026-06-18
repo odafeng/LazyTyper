@@ -3,3 +3,5 @@ shif	士峯
 sf	士峯
 gr	高榮
 nbn	能不能
+wsm	為什麼
+mgx	沒關係
