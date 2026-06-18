@@ -18,6 +18,9 @@ import kotlin.math.ln
  *
  * The class is free of Android dependencies so it is unit-testable on the plain JVM.
  */
+// TooManyFunctions: cohesive decoder, many small single-purpose helpers read clearer than fewer big ones.
+// LongParameterList: each ctor arg is a distinct optional asset / learning hook; a wrapper would only add ceremony.
+@Suppress("TooManyFunctions", "LongParameterList")
 class PinyinDictionary(
     private val syllables: Set<String>,
     private val words: Map<String, List<Entry>>,
