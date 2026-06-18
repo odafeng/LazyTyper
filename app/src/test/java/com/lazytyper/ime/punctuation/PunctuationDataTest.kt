@@ -7,13 +7,21 @@ import org.junit.Test
 
 class PunctuationDataTest {
     @Test
-    fun `full toggle selects full-width set`() {
-        assertEquals(PunctuationData.full, PunctuationData.glyphsFor(PunctuationWidth.FULL))
+    fun `full toggle selects full-width set then arrows`() {
+        assertEquals(PunctuationData.full + PunctuationData.arrows, PunctuationData.glyphsFor(PunctuationWidth.FULL))
     }
 
     @Test
-    fun `half toggle selects half-width set`() {
-        assertEquals(PunctuationData.half, PunctuationData.glyphsFor(PunctuationWidth.HALF))
+    fun `half toggle selects half-width set then arrows`() {
+        assertEquals(PunctuationData.half + PunctuationData.arrows, PunctuationData.glyphsFor(PunctuationWidth.HALF))
+    }
+
+    @Test
+    fun `arrows are available in both widths`() {
+        for (a in listOf("→", "←", "↑", "↓", "↔", "⇒")) {
+            assertTrue("arrow $a missing from full", PunctuationData.glyphsFor(PunctuationWidth.FULL).contains(a))
+            assertTrue("arrow $a missing from half", PunctuationData.glyphsFor(PunctuationWidth.HALF).contains(a))
+        }
     }
 
     @Test

@@ -27,10 +27,20 @@ object PunctuationData {
             "_", "+", "=", "*", "&", "%", "#", "@", "~", "`", "$",
         )
 
-    /** Glyphs for a width, in display order. */
+    /**
+     * Text/character arrows. Width-agnostic (the same Unicode glyph in either mode), so they are
+     * appended to whichever set is showing rather than duplicated into [full] / [half].
+     */
+    val arrows =
+        listOf(
+            "→", "←", "↑", "↓", "↔", "↕", "↖", "↗", "↘", "↙",
+            "⇒", "⇐", "⇑", "⇓", "⇔", "⇄",
+        )
+
+    /** Glyphs for a width, in display order; the arrows trail the width-specific set. */
     fun glyphsFor(width: PunctuationWidth): List<String> =
         when (width) {
-            PunctuationWidth.HALF -> half
-            PunctuationWidth.FULL -> full
+            PunctuationWidth.HALF -> half + arrows
+            PunctuationWidth.FULL -> full + arrows
         }
 }
