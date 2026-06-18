@@ -1,27 +1,36 @@
 package com.lazytyper.ime.config
 
 import android.content.Context
+import com.lazytyper.ime.BuildConfig
 
 /**
  * Reads/writes the user-supplied AI backend settings (backend URL + APP token) from
  * SharedPreferences. No Anthropic key ever lives in the app — only the URL of the user's
  * own backend and the bearer token that backend expects.
  *
- * [backendUrl] is normalised (trailing slash trimmed). [isConfigured] is true only when
- * both values are present, so callers can degrade gracefully when the user hasn't filled
- * the settings in yet.
+ * When the user hasn't entered a value, each getter falls back to the build-time default baked
+ * into [BuildConfig] from the gitignored `secrets.properties` (empty on CI / the public repo), so
+ * a personal single-user build works out of the box and survives reinstalls without re-typing the
+ * token — while the in-app settings still override the baked default.
+ *
+ * [backendUrl] is normalised (trailing slash trimmed). [isConfigured] is true only when both
+ * values resolve to non-empty, so callers can degrade gracefully when nothing is set yet.
  */
 class AppConfig(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     var backendUrl: String
-        get() = prefs.getString(KEY_URL, "").orEmpty().trim().trimEnd('/')
+        get() =
+            prefs.getString(KEY_URL, "").orEmpty().trim()
+                .ifEmpty { BuildConfig.BACKEND_URL }.trim().trimEnd('/')
         set(value) {
             prefs.edit().putString(KEY_URL, value.trim()).apply()
         }
 
     var appToken: String
-        get() = prefs.getString(KEY_TOKEN, "").orEmpty().trim()
+        get() =
+            prefs.getString(KEY_TOKEN, "").orEmpty().trim()
+                .ifEmpty { BuildConfig.APP_TOKEN }.trim()
         set(value) {
             prefs.edit().putString(KEY_TOKEN, value.trim()).apply()
         }

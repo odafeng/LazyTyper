@@ -19,3 +19,6 @@ local.properties
 
 # libchewing submodule build artifacts (source itself is tracked via .gitmodules)
 native/libchewing/build/
+
+# Local secrets baked into BuildConfig (backend URL + APP token)
+secrets.properties

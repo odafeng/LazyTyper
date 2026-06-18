@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Personal, gitignored backend defaults baked into BuildConfig so a single-user build needs no
+// in-app setup and survives reinstalls. Absent on CI / the public repo → fields are "" (no secret
+// ever ships publicly); the in-app settings still override whatever is baked here.
+val secrets =
+    Properties().apply {
+        rootProject.file("secrets.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
 
 android {
     namespace = "com.lazytyper.ime"
@@ -14,6 +24,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "BACKEND_URL", "\"${secrets.getProperty("BACKEND_URL", "")}\"")
+        buildConfigField("String", "APP_TOKEN", "\"${secrets.getProperty("APP_TOKEN", "")}\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -46,6 +59,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
