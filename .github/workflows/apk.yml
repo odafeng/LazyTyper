@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - claude/chinese-abbreviation-mappings-2nrk5v
+      - main
 
 jobs:
   build-apk:
