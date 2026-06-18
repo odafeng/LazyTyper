@@ -1930,3 +1930,17 @@ changjing	腸鏡	30000
 dachangjing	大腸鏡	30000
 wutongchangjing	無痛腸鏡	10000
 wutong	無痛	20000
+# --- 現代/科技/台灣常用詞: 補基礎詞庫缺漏(freq 高於同鍵既有同音詞,使其領銜) ---
+youhua	優化	12000
+dengru	登入	12000
+anzan	按讚	9000
+tiewen	貼文	8000
+jietu	截圖	10000
+chukong	觸控	10000
+kezhi	客製	8000
+hanshi	函式	8000
+dounei	抖內	8000
+dounei	斗內	6000
+kejin	課金	6000
+xuece	學測	10000
+zhikao	指考	9000

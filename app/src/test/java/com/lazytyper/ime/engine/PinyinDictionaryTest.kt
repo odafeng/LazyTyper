@@ -18,6 +18,20 @@ class PinyinDictionaryTest {
         )
 
     @Test
+    fun `common modern words added to the extra dict lead their key`() {
+        // 優化 was absent from the base dict (only 油畫 existed for youhua), so the common word never
+        // surfaced; the extra entry must now lead the key as candidate 0, with 油畫 still reachable.
+        val youhua = dict.decodeCandidates("youhua")
+        assertEquals("優化", youhua.first())
+        assertTrue("油畫 should still be reachable in $youhua", youhua.contains("油畫"))
+        // A few more Taiwan tech/internet gaps that previously could not be typed as a word.
+        assertEquals("登入", dict.decodeCandidates("dengru").first())
+        assertEquals("截圖", dict.decodeCandidates("jietu").first())
+        assertEquals("客製", dict.decodeCandidates("kezhi").first())
+        assertEquals("指考", dict.decodeCandidates("zhikao").first())
+    }
+
+    @Test
     fun `custom shortcut leads the candidate bar`() {
         // Personal-name / phrase shortcuts: the exact key must surface its word as candidate 0.
         assertEquals("黃士峯", dict.decodeCandidates("hsf").first())
