@@ -17,9 +17,11 @@ import kotlin.math.ln
  *    covering rare single-syllable readings (e.g. `shei`->誰) the base list omits.
  *
  * The class is free of Android dependencies so it is unit-testable on the plain JVM.
+ *
+ * detekt suppressions: TooManyFunctions — a cohesive decoder where many small single-purpose helpers
+ * read clearer than a few big ones; LongParameterList — each constructor arg is a distinct optional
+ * asset / learning hook, so a wrapper object would only add ceremony at the single call site.
  */
-// TooManyFunctions: cohesive decoder, many small single-purpose helpers read clearer than fewer big ones.
-// LongParameterList: each ctor arg is a distinct optional asset / learning hook; a wrapper would only add ceremony.
 @Suppress("TooManyFunctions", "LongParameterList")
 class PinyinDictionary(
     private val syllables: Set<String>,
