@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Brush
 import com.lazytyper.ime.emoji.EmojiKeywords
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.keymap.BopomofoPinyin
+import com.lazytyper.ime.punctuation.PunctuationWidth
 import com.lazytyper.ime.voice.VoiceUiState
 
 /**
@@ -103,6 +104,9 @@ fun KeyboardScreen(
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,
                         onClose = { overlay = Overlay.NONE },
+                        // EN mode defaults to 半形 (ASCII) punctuation; Chinese modes stay 全形.
+                        defaultWidth =
+                            if (mode == InputMode.EN) PunctuationWidth.HALF else PunctuationWidth.FULL,
                     )
                 }
             }
