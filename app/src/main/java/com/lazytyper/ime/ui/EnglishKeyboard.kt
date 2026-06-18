@@ -104,7 +104,9 @@ fun EnglishKeyboard(
                 flush()
                 onCommit(".")
             },
-            onSpace = { if (buffer.isNotEmpty()) commitWord(buffer) else onCommit(" ") },
+            // Space commits candidate 0 — the literal text normally, the autocorrect when the buffer
+            // is a stuck typo (see PinyinDictionary.englishCandidates); empty buffer just types a space.
+            onSpace = { if (buffer.isNotEmpty()) commitWord(candidates.firstOrNull() ?: buffer) else onCommit(" ") },
             onBackspace = { if (buffer.isNotEmpty()) buffer = buffer.dropLast(1) else onBackspace() },
             onBackspaceLong = { if (buffer.isNotEmpty()) buffer = "" else onDeleteLine() },
             onEnter = { if (buffer.isNotEmpty()) flush() else onEnter() },

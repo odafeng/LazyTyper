@@ -875,12 +875,17 @@ class PinyinDictionary(
     }
 
     /**
-     * EN-mode word candidates for a directly-typed latin [buffer]: the literal text leads (so it is
-     * always committable verbatim — names, abbreviations), followed by dictionary completions whose
-     * word starts with the buffer (frequency-ordered: "typ" -> type, typical…), and — only when
-     * nothing completes it — distance-1 typo corrections (recieve -> receive). Empty when the buffer
-     * holds a non-letter or no English vocabulary is loaded. The buffer's leading case is mirrored
-     * onto the suggestions, so "Hel" completes to "Hello".
+     * EN-mode word candidates for a directly-typed latin [buffer]. Candidate 0 is what the UI
+     * commits on space, so it carries Gboard-style autocorrect — but only for a genuine typo:
+     *
+     *  - the buffer is a real word, or a live prefix of one (still mid-typing) → the literal text
+     *    leads and stays committable; dictionary completions follow ("hel" -> hello, help…);
+     *  - the buffer is a "dead end" — neither a word nor a prefix of any word — and a distance-1
+     *    correction exists → that correction leads (so space fixes it: "teh" -> the, "recieve" ->
+     *    receive) while the literal is kept right behind it as a one-tap override.
+     *
+     * Empty when the buffer holds a non-letter or no English vocabulary is loaded. The buffer's
+     * leading case is mirrored onto the suggestions, so "Hel" completes to "Hello".
      */
     fun englishCandidates(
         buffer: String,
@@ -893,13 +898,22 @@ class PinyinDictionary(
 
         fun cased(word: String) = if (capitalize) word.replaceFirstChar { it.uppercaseChar() } else word
 
+        val completions =
+            englishWords.asSequence()
+                .filter { it.length > lower.length && it.startsWith(lower) }
+                .take(limit)
+                .toList()
+        // Autocorrect only a dead-end buffer: not a real word AND not a live prefix of any word, so a
+        // word the user is still typing ("hel") is never clobbered — only a stuck typo ("teh") is.
+        val isDeadEndTypo = lower !in englishRank && completions.isEmpty()
+        val corrections =
+            if (isDeadEndTypo) englishCorrections(lower, limit).filter { it != lower } else emptyList()
+
         val out = LinkedHashSet<String>()
-        out.add(buffer) // the literal typed text always leads and stays committable
-        englishWords.asSequence()
-            .filter { it.length > lower.length && it.startsWith(lower) }
-            .take(limit)
-            .forEach { out.add(cased(it)) }
-        if (out.size <= 1) englishCorrections(lower, limit).forEach { out.add(cased(it)) }
+        corrections.firstOrNull()?.let { out.add(cased(it)) } // best correction leads (space applies it)
+        out.add(buffer) // the literal typed text is always present as a one-tap override / fallback
+        corrections.drop(1).forEach { out.add(cased(it)) }
+        completions.forEach { out.add(cased(it)) }
         return out.toList().take(limit)
     }
 

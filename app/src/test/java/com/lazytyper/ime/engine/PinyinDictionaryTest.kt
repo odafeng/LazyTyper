@@ -483,17 +483,37 @@ class PinyinDictionaryTest {
     }
 
     @Test
-    fun `EN-mode englishCandidates offers a typo correction when nothing completes`() {
+    fun `EN-mode autocorrect leads a dead-end typo with the correction, literal kept as override`() {
         val d =
             PinyinDictionary.fromAssets(
                 loadAsset("pinyin_syllables.txt"),
                 loadAsset("pinyin_words.txt"),
-                englishWordsText = "receive\nhello\nworld",
+                englishWordsText = "receive\nthe\nhello\nworld",
             )
-        // recieve has no completion; the distance-1 correction receive must surface.
-        val cands = d.englishCandidates("recieve")
-        assertEquals("recieve", cands.first())
-        assertTrue("expected correction receive in $cands", cands.contains("receive"))
+        // "recieve" is no word and a prefix of nothing -> autocorrect: the correction is candidate 0
+        // (space commits it) and the literal stays right behind it as a one-tap override.
+        val recieve = d.englishCandidates("recieve")
+        assertEquals("receive", recieve.first())
+        assertTrue("literal recieve must remain as override in $recieve", recieve.contains("recieve"))
+        // "teh" -> the (transposition); same dead-end autocorrect.
+        assertEquals("the", d.englishCandidates("teh").first())
+    }
+
+    @Test
+    fun `EN-mode never autocorrects a live prefix or a real word`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "hello\nhelp\nheld\nthe\nthen\nreceive",
+            )
+        // "hel" is still a prefix of hello/help/held -> the user is mid-word, so the literal leads
+        // (no clobbering to "help"); completions are merely offered behind it.
+        val hel = d.englishCandidates("hel")
+        assertEquals("hel", hel.first())
+        assertTrue("expected completion hello behind the literal in $hel", hel.contains("hello"))
+        // A real word is never replaced, even though edits exist (the -> then/he/…).
+        assertEquals("the", d.englishCandidates("the").first())
     }
 
     @Test
