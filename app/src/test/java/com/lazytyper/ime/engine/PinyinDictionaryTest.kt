@@ -416,6 +416,21 @@ class PinyinDictionaryTest {
         assertTrue("name should still be reachable in $name", name.contains("name"))
     }
 
+    @Test
+    fun `a high-frequency custom word leads its pinyin key and joins decoding`() {
+        // Mirrors how EngineFactory merges user custom words: a high-freq extra entry on top of the
+        // base list. With a real pinyin key it must lead that key (here shijian -> 屎間 over 時間/事件).
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                "shijian\t屎間\t100000",
+            )
+        assertEquals("屎間", d.decodeCandidates("shijian").first())
+        // Untouched keys are unaffected by the custom entry.
+        assertEquals("你好", d.decodeCandidates("nihao").first())
+    }
+
     private fun loadAsset(name: String): String =
         requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) {
             "$name test fixture missing"

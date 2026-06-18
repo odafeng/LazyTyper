@@ -1929,3 +1929,4 @@ jianjian	健檢	30000
 changjing	腸鏡	30000
 dachangjing	大腸鏡	30000
 wutongchangjing	無痛腸鏡	10000
+wutong	無痛	20000

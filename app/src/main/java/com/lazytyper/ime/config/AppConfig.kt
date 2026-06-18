@@ -48,6 +48,18 @@ class AppConfig(context: Context) {
             prefs.edit().putString(KEY_VOICE_STYLE, value).apply()
         }
 
+    /**
+     * User-defined custom words, one per line as `pinyin 詞` (e.g. `wutong 無痛`). Merged into the
+     * Pinyin dictionary at engine-build time so they lead their key and join sentence decoding. The
+     * raw text is kept verbatim so the settings editor round-trips exactly what the user typed; the
+     * engine re-parses it. Empty by default.
+     */
+    var customWords: String
+        get() = prefs.getString(KEY_CUSTOM_WORDS, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_CUSTOM_WORDS, value).apply()
+        }
+
     val isConfigured: Boolean
         get() = backendUrl.isNotEmpty() && appToken.isNotEmpty()
 
@@ -57,5 +69,6 @@ class AppConfig(context: Context) {
         const val KEY_TOKEN = "app_token"
         const val KEY_AUTO_POLISH = "auto_polish"
         const val KEY_VOICE_STYLE = "voice_style"
+        const val KEY_CUSTOM_WORDS = "custom_words"
     }
 }

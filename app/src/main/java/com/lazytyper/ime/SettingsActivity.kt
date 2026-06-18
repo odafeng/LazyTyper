@@ -76,6 +76,7 @@ private fun SettingsScreen() {
     var appToken by remember { mutableStateOf(appConfig.appToken) }
     var autoPolish by remember { mutableStateOf(appConfig.autoPolish) }
     var styleLen by remember { mutableStateOf(appConfig.voiceStyle.length) }
+    var customWords by remember { mutableStateOf(appConfig.customWords) }
 
     // The history import runs in a separate Activity; refresh the status each time this screen
     // resumes so it flips from "尚未匯入" to the learned-profile line after a successful import.
@@ -163,6 +164,28 @@ private fun SettingsScreen() {
                 ) {
                     Text(stringResource(R.string.settings_style_clear))
                 }
+            }
+        }
+
+        SectionCard(stringResource(R.string.settings_words_section)) {
+            Text(
+                text = stringResource(R.string.settings_words_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = customWords,
+                onValueChange = { customWords = it },
+                label = { Text(stringResource(R.string.settings_words_label)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    appConfig.customWords = customWords
+                    Toast.makeText(context, R.string.settings_words_saved, Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_words_save))
             }
         }
 

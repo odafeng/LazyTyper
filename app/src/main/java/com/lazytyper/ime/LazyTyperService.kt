@@ -23,6 +23,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.lazytyper.ime.config.AppConfig
 import com.lazytyper.ime.engine.ClipboardHistory
 import com.lazytyper.ime.engine.EngineFactory
+import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.engine.SimplifiedToTraditional
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
@@ -57,7 +58,16 @@ class LazyTyperService :
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateController.savedStateRegistry
 
-    private val engine by lazy { EngineFactory.create(this) }
+    // Built lazily and rebuilt when the user's custom words change (see [onStartInputView]); a custom
+    // getter keeps the many `engine.xxx` call sites unchanged while allowing the reference to be swapped.
+    private var engineRef: ImeEngine? = null
+    private var appliedCustomWords: String? = null
+    private val engine: ImeEngine
+        get() =
+            engineRef ?: EngineFactory.create(this).also {
+                engineRef = it
+                appliedCustomWords = appConfig.customWords
+            }
     private val appConfig by lazy { AppConfig(this) }
     private val clipboardHistory by lazy { ClipboardHistory(this) }
 
@@ -155,6 +165,13 @@ class LazyTyperService :
         super.onStartInputView(info, restarting)
         // The IME may read the clipboard while it holds focus; snapshot it for the candidate bar.
         captureClipboard()
+        // If the user edited their custom words in Settings while this process stayed alive, rebuild
+        // the engine (the dictionary is immutable) and re-inflate the view so the change takes effect.
+        if (engineRef != null && appConfig.customWords != appliedCustomWords) {
+            engineRef = EngineFactory.create(this)
+            appliedCustomWords = appConfig.customWords
+            setInputView(onCreateInputView())
+        }
         // Pick up any learning written by a history import while the keyboard process stayed alive.
         engine.reloadLearning()
     }
