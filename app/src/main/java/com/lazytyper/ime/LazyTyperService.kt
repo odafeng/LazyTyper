@@ -27,11 +27,11 @@ import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.engine.SimplifiedToTraditional
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
-import com.lazytyper.ime.voice.DeepgramVoiceInput
 import com.lazytyper.ime.voice.HttpTextRefiner
 import com.lazytyper.ime.voice.RefineError
 import com.lazytyper.ime.voice.VoiceCommand
 import com.lazytyper.ime.voice.VoiceUiState
+import com.lazytyper.ime.voice.WhisperVoiceInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -98,18 +98,20 @@ class LazyTyperService :
             status = mutableStateOf("點擊麥克風開始說話"),
         )
 
-    // Real-time Deepgram streaming dictation. No live on-screen transcript (the pulsing red mic is
-    // the cue); only the Claude-cleaned final text is committed to the field (onFinal).
-    private val deepgramInput by lazy {
-        DeepgramVoiceInput(
+    // Cloud-Whisper dictation (record → Groq Whisper → our refine pipeline). Whisper is genuinely
+    // multilingual, so 中英混講 transcribes far better than a language-locked streaming model. The raw
+    // transcript still flows through [refineAndCommit] so the user's style profile, context and spoken
+    // editing commands all apply exactly as before.
+    private val whisperInput by lazy {
+        WhisperVoiceInput(
             context = this,
             scope = imeScope,
             config = appConfig,
-            onFinal = ::refineAndCommit,
             onState = { listening, status ->
                 voiceState.listening.value = listening
                 voiceState.status.value = status
             },
+            onFinal = ::refineAndCommit,
         )
     }
 
@@ -149,7 +151,7 @@ class LazyTyperService :
                         onSwitchKeyboard = ::showKeyboardPicker,
                         voiceState = voiceState,
                         onStartListening = ::startListening,
-                        onStopListening = { deepgramInput.stop() },
+                        onStopListening = { whisperInput.stop() },
                         clipboard = clipboardState.value,
                         onPasteClip = ::commit,
                     )
@@ -217,7 +219,7 @@ class LazyTyperService :
         voiceContextBefore = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString().orEmpty()
         // Wake the refine function now so it's hot by the time the user stops talking (no cold start).
         if (appConfig.isConfigured) HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient).warm()
-        deepgramInput.start()
+        whisperInput.start()
     }
 
     /**
@@ -330,11 +332,11 @@ class LazyTyperService :
         super.onFinishInput()
         engine.reset()
         // Stop dictation when the user leaves the field; releases the mic.
-        deepgramInput.stop()
+        whisperInput.stop()
     }
 
     override fun onDestroy() {
-        deepgramInput.release()
+        whisperInput.release()
         imeScope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
