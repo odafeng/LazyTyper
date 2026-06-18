@@ -1,6 +1,7 @@
 package com.lazytyper.ime.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,9 +57,12 @@ fun PanelActionRow(
         }
         Button(
             onClick = onClose,
+            // Slimmer content padding + single line so the label fits its slot even when the space
+            // key is present (it used to wrap to "⌨ 返 / 回" once the row gained a fourth button).
             modifier = Modifier.weight(2f).height(48.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp),
         ) {
-            Text(text = "⌨ 返回", fontSize = 14.sp)
+            Text(text = "⌨返回", fontSize = 14.sp, maxLines = 1, softWrap = false)
         }
     }
 }
