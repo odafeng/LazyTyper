@@ -32,6 +32,34 @@ class PinyinDictionaryTest {
     }
 
     @Test
+    fun `batch-added common words across domains are reachable as word candidates`() {
+        // A representative sample of the bulk dictionary fill (程式 / 醫療 / 生活 / 網路 …): each must
+        // now decode as a real word for its key, not just char-by-char. 重啟 must use the chong-
+        // reading (polyphone override), not zhong.
+        val checks =
+            mapOf(
+                "chongqi" to "重啟",
+                "huichuan" to "回傳",
+                "yanzhengma" to "驗證碼",
+                "qukuailian" to "區塊鏈",
+                "neishijing" to "內視鏡",
+                "hualiao" to "化療",
+                "jipai" to "雞排",
+                "luroufan" to "滷肉飯",
+                "douyin" to "抖音",
+                "wanghong" to "網紅",
+            )
+        for ((key, word) in checks) {
+            assertTrue(
+                "$word should be reachable for '$key' but got ${dict.decodeCandidates(key).take(8)}",
+                dict.decodeCandidates(key).contains(word),
+            )
+        }
+        // The chong-override really took: zhongqi must NOT be where 重啟 hides.
+        assertEquals("重啟", dict.decodeCandidates("chongqi").first())
+    }
+
+    @Test
     fun `custom shortcut leads the candidate bar`() {
         // Personal-name / phrase shortcuts: the exact key must surface its word as candidate 0.
         assertEquals("黃士峯", dict.decodeCandidates("hsf").first())
