@@ -11,6 +11,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,3 +38,18 @@ jobs:
           name: lazytyper-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Publish the APK to a single-commit, force-pushed `apk-dist` branch so it can be fetched
+      # over the git remote (the Actions artifact CDN is not reachable from every environment).
+      - name: Publish APK to apk-dist branch
+        run: |
+          mkdir -p /tmp/dist
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/dist/app-debug.apk
+          cd /tmp/dist
+          git init -q
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          git checkout -q -b apk-dist
+          git add app-debug.apk
+          git commit -q -m "APK from ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk-dist
