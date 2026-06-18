@@ -80,6 +80,8 @@ class PinyinEngine(
         lastCommitted = ""
     }
 
+    override fun englishCandidates(buffer: String): List<String> = dict.englishCandidates(buffer)
+
     override fun learnText(text: String) {
         val sentences = dict.segmentHanziSentences(text)
         if (sentences.isNotEmpty()) onBulkLearn(sentences)

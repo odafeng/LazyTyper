@@ -145,13 +145,15 @@ private fun ModeBody(
             )
         InputMode.EN ->
             EnglishKeyboard(
+                englishCandidates = engine::englishCandidates,
                 onCommit = onCommit,
-                onSpace = { onCommit(" ") },
                 onBackspace = onBackspace,
-                onBackspaceLong = onDeleteLine,
+                onDeleteLine = onDeleteLine,
                 onEnter = onEnter,
                 onEmoji = onEmoji,
                 onPunctuationPanel = onPunctuationPanel,
+                clipboard = clipboard,
+                onPasteClip = onPasteClip,
             )
         InputMode.PINYIN ->
             PinyinPanel(

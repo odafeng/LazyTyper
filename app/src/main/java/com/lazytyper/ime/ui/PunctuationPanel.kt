@@ -62,6 +62,7 @@ fun PunctuationPanel(
             onBackspaceLong = onDeleteLine,
             onEnter = onEnter,
             onClose = onClose,
+            onSpace = { onCommit(" ") },
         )
     }
 }

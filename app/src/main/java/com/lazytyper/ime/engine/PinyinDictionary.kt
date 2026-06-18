@@ -874,6 +874,35 @@ class PinyinDictionary(
         }
     }
 
+    /**
+     * EN-mode word candidates for a directly-typed latin [buffer]: the literal text leads (so it is
+     * always committable verbatim — names, abbreviations), followed by dictionary completions whose
+     * word starts with the buffer (frequency-ordered: "typ" -> type, typical…), and — only when
+     * nothing completes it — distance-1 typo corrections (recieve -> receive). Empty when the buffer
+     * holds a non-letter or no English vocabulary is loaded. The buffer's leading case is mirrored
+     * onto the suggestions, so "Hel" completes to "Hello".
+     */
+    fun englishCandidates(
+        buffer: String,
+        limit: Int = ENGLISH_PREDICTION_CAP,
+    ): List<String> {
+        if (buffer.isEmpty() || englishRank.isEmpty()) return emptyList()
+        if (buffer.any { it !in 'a'..'z' && it !in 'A'..'Z' }) return emptyList()
+        val lower = buffer.lowercase()
+        val capitalize = buffer[0].isUpperCase()
+
+        fun cased(word: String) = if (capitalize) word.replaceFirstChar { it.uppercaseChar() } else word
+
+        val out = LinkedHashSet<String>()
+        out.add(buffer) // the literal typed text always leads and stays committable
+        englishWords.asSequence()
+            .filter { it.length > lower.length && it.startsWith(lower) }
+            .take(limit)
+            .forEach { out.add(cased(it)) }
+        if (out.size <= 1) englishCorrections(lower, limit).forEach { out.add(cased(it)) }
+        return out.toList().take(limit)
+    }
+
     /** Every string one Damerau edit (delete/transpose/replace/insert) away from [word]. */
     private fun englishEdits1(word: String): Set<String> {
         val out = HashSet<String>()
@@ -920,6 +949,7 @@ class PinyinDictionary(
         private const val FUZZY_MAX_LEN = 14 // skip fuzzy/typo work on long buffers to stay snappy
         private const val ENGLISH_MIN_LEN = 2 // shortest buffer the English corrector considers
         private const val ENGLISH_CORRECTION_CAP = 5 // English suggestions surfaced per buffer
+        private const val ENGLISH_PREDICTION_CAP = 8 // EN-mode completions/corrections shown per buffer
 
         /**
          * Builds a dictionary from the raw asset texts. Pure string parsing, no JSON

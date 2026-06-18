@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.sp
 /**
  * Shared 換行 (newline) + ⌫ (backspace) + 返回鍵盤 row for the emoji / punctuation panels,
  * so text can be edited and the panel dismissed without leaving it. Long-pressing ⌫
- * deletes the line.
+ * deletes the line. When [onSpace] is supplied a 空格 key is shown between 換行 and ⌫
+ * (the punctuation panel passes it so a space is typeable without leaving the panel).
  */
 @Composable
 fun PanelActionRow(
@@ -25,6 +26,7 @@ fun PanelActionRow(
     onEnter: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onSpace: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -32,9 +34,17 @@ fun PanelActionRow(
     ) {
         Button(
             onClick = onEnter,
-            modifier = Modifier.weight(3f).height(48.dp),
+            modifier = Modifier.weight(if (onSpace != null) 2f else 3f).height(48.dp),
         ) {
             Text(text = "換行", fontSize = 16.sp)
+        }
+        if (onSpace != null) {
+            Button(
+                onClick = onSpace,
+                modifier = Modifier.weight(3f).height(48.dp),
+            ) {
+                Text(text = "空格", fontSize = 16.sp)
+            }
         }
         LongPressKey(
             onClick = onBackspace,

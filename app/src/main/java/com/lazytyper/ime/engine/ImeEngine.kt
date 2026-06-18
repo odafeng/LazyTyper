@@ -32,6 +32,12 @@ interface ImeEngine {
     fun reset()
 
     /**
+     * Word candidates for a directly-typed latin [buffer] in EN mode (completions + typo
+     * corrections). Empty by default; the Pinyin engine overrides it from its English vocabulary.
+     */
+    fun englishCandidates(buffer: String): List<String> = emptyList()
+
+    /**
      * Learn the user's own writing style from a block of already-written Hanzi [text] (a dictated
      * sentence, or imported chat history): segment it into words and fold them into the on-device
      * learning layer so future ranking favours the words and pairings this user actually writes.

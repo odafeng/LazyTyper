@@ -452,6 +452,64 @@ class PinyinDictionaryTest {
         assertEquals("你好", d.decodeCandidates("nihao").first())
     }
 
+    @Test
+    fun `EN-mode englishCandidates leads with the literal text then completions`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "hello\nhelp\nheld\nhell\nthe\nreceive\nworld",
+            )
+        val hel = d.englishCandidates("hel")
+        // The literal typed text is candidate 0 (always committable verbatim), completions follow.
+        assertEquals("hel", hel.first())
+        assertTrue("expected completion hello in $hel", hel.contains("hello"))
+        assertTrue("expected completion help in $hel", hel.contains("help"))
+        // Frequency order (asset order) is preserved: hello precedes help.
+        assertTrue("hello should rank before help in $hel", hel.indexOf("hello") < hel.indexOf("help"))
+    }
+
+    @Test
+    fun `EN-mode englishCandidates mirrors leading case onto completions`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "hello\nhelp",
+            )
+        val hel = d.englishCandidates("Hel")
+        assertEquals("Hel", hel.first())
+        assertTrue("expected capitalised Hello in $hel", hel.contains("Hello"))
+    }
+
+    @Test
+    fun `EN-mode englishCandidates offers a typo correction when nothing completes`() {
+        val d =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "receive\nhello\nworld",
+            )
+        // recieve has no completion; the distance-1 correction receive must surface.
+        val cands = d.englishCandidates("recieve")
+        assertEquals("recieve", cands.first())
+        assertTrue("expected correction receive in $cands", cands.contains("receive"))
+    }
+
+    @Test
+    fun `EN-mode englishCandidates is empty for non-letters or without vocabulary`() {
+        val withVocab =
+            PinyinDictionary.fromAssets(
+                loadAsset("pinyin_syllables.txt"),
+                loadAsset("pinyin_words.txt"),
+                englishWordsText = "hello",
+            )
+        assertTrue("digits are not English words", withVocab.englishCandidates("ab1").isEmpty())
+        assertTrue("empty buffer yields nothing", withVocab.englishCandidates("").isEmpty())
+        // No English asset loaded -> no English candidates at all.
+        assertTrue(dict.englishCandidates("hel").isEmpty())
+    }
+
     private fun loadAsset(name: String): String =
         requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) {
             "$name test fixture missing"
