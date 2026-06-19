@@ -69,6 +69,16 @@ class AppConfig(context: Context) {
             prefs.edit().putString(KEY_CUSTOM_WORDS, value).apply()
         }
 
+    /**
+     * Name of the selected accent-colour preset (an `AccentTheme` enum constant). Empty until the
+     * user picks one; the theme layer maps empty/unknown back to the gold default.
+     */
+    var accentName: String
+        get() = prefs.getString(KEY_ACCENT, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_ACCENT, value).apply()
+        }
+
     val isConfigured: Boolean
         get() = backendUrl.isNotEmpty() && appToken.isNotEmpty()
 
@@ -79,5 +89,6 @@ class AppConfig(context: Context) {
         const val KEY_AUTO_POLISH = "auto_polish"
         const val KEY_VOICE_STYLE = "voice_style"
         const val KEY_CUSTOM_WORDS = "custom_words"
+        const val KEY_ACCENT = "accent_theme"
     }
 }

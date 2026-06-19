@@ -35,4 +35,7 @@
     <string name="settings_words_label">自訂常用詞（每行：拼音 詞）</string>
     <string name="settings_words_save">儲存自訂詞</string>
     <string name="settings_words_saved">已儲存自訂詞</string>
+    <string name="settings_accent_section">鍵盤配色</string>
+    <string name="settings_accent_hint">選一個重點色，套用到啟用中的模式、麥克風與最佳候選；點一下立即預覽。</string>
+    <string name="settings_accent_current">目前：%1$s</string>
 </resources>

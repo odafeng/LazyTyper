@@ -26,6 +26,7 @@ import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.engine.SimplifiedToTraditional
 import com.lazytyper.ime.ui.KeyboardScreen
+import com.lazytyper.ime.ui.theme.AccentTheme
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
 import com.lazytyper.ime.voice.HttpTextRefiner
 import com.lazytyper.ime.voice.RefineError
@@ -62,6 +63,7 @@ class LazyTyperService :
     // getter keeps the many `engine.xxx` call sites unchanged while allowing the reference to be swapped.
     private var engineRef: ImeEngine? = null
     private var appliedCustomWords: String? = null
+    private var appliedAccent: String? = null
     private val engine: ImeEngine
         get() =
             engineRef ?: EngineFactory.create(this).also {
@@ -139,9 +141,10 @@ class LazyTyperService :
             decor.setViewTreeSavedStateRegistryOwner(this)
         }
 
+        appliedAccent = appConfig.accentName
         return ComposeView(this).apply {
             setContent {
-                LazyTyperTheme {
+                LazyTyperTheme(accent = AccentTheme.fromName(appConfig.accentName)) {
                     KeyboardScreen(
                         engine = engine,
                         onCommit = ::commit,
@@ -169,9 +172,13 @@ class LazyTyperService :
         captureClipboard()
         // If the user edited their custom words in Settings while this process stayed alive, rebuild
         // the engine (the dictionary is immutable) and re-inflate the view so the change takes effect.
-        if (engineRef != null && appConfig.customWords != appliedCustomWords) {
+        val wordsChanged = engineRef != null && appConfig.customWords != appliedCustomWords
+        if (wordsChanged) {
             engineRef = EngineFactory.create(this)
             appliedCustomWords = appConfig.customWords
+        }
+        // A custom-words rebuild or an accent change in Settings both need a re-inflate to take hold.
+        if (wordsChanged || appConfig.accentName != appliedAccent) {
             setInputView(onCreateInputView())
         }
         // Pick up any learning written by a history import while the keyboard process stayed alive.

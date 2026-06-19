@@ -11,13 +11,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -42,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.lazytyper.ime.config.AppConfig
+import com.lazytyper.ime.ui.theme.AccentTheme
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
 import com.lazytyper.ime.voice.OnDeviceRefiner
 import com.lazytyper.ime.voice.RefineEngine
@@ -56,9 +64,11 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            LazyTyperTheme {
+            // Accent hoisted here so picking a colour re-themes the whole settings screen live.
+            var accent by remember { mutableStateOf(AccentTheme.fromName(AppConfig(this).accentName)) }
+            LazyTyperTheme(accent = accent) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    SettingsScreen()
+                    SettingsScreen(currentAccent = accent, onAccentChange = { accent = it })
                 }
             }
         }
@@ -66,7 +76,10 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(
+    currentAccent: AccentTheme,
+    onAccentChange: (AccentTheme) -> Unit,
+) {
     val context = LocalContext.current
     val micLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -165,6 +178,45 @@ private fun SettingsScreen() {
                     Text(stringResource(R.string.settings_style_clear))
                 }
             }
+        }
+
+        SectionCard(stringResource(R.string.settings_accent_section)) {
+            Text(
+                text = stringResource(R.string.settings_accent_hint),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                AccentTheme.entries.forEach { theme ->
+                    val selected = theme == currentAccent
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(theme.accent)
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color =
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    shape = CircleShape,
+                                ).clickable {
+                                    appConfig.accentName = theme.name
+                                    onAccentChange(theme)
+                                },
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_accent_current, currentAccent.displayName),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
 
         SectionCard(stringResource(R.string.settings_words_section)) {
