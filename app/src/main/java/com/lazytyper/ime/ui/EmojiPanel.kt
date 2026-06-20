@@ -70,6 +70,7 @@ fun EmojiPanel(
             )
         }
         PanelActionRow(
+            onSpace = { onCommit(" ") },
             onBackspace = onBackspace,
             onBackspaceLong = onDeleteLine,
             onEnter = onEnter,

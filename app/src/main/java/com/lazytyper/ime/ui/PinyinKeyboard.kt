@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -57,12 +56,12 @@ fun PinyinKeyboard(
             row = letterRows.last(),
             onKey = onKey,
             uppercase = upper,
+            onBackspace = onBackspace,
+            onBackspaceLong = onBackspaceLong,
         )
         FunctionRow(
             onPunctuation = onPunctuation,
             onSpace = onSpace,
-            onBackspace = onBackspace,
-            onBackspaceLong = onBackspaceLong,
             onEnter = onEnter,
             onEmoji = onEmoji,
             onPunctuationPanel = onPunctuationPanel,
@@ -94,6 +93,8 @@ private fun ShiftRow(
     row: List<Char>,
     onKey: (Char) -> Unit,
     uppercase: Boolean,
+    onBackspace: () -> Unit,
+    onBackspaceLong: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -120,7 +121,15 @@ private fun ShiftRow(
         row.forEach { letter ->
             LetterKey(letter = letter, uppercase = uppercase, onKey = onKey)
         }
-        Spacer(Modifier.weight(1.5f))
+        // Backspace sits right after 'm' (standard QWERTY position); long-press clears the line.
+        LongPressKey(
+            onClick = onBackspace,
+            onLongClick = onBackspaceLong,
+            filled = true,
+            modifier = Modifier.weight(1.5f),
+        ) {
+            Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
     }
 }
 
@@ -140,8 +149,6 @@ private fun RowScope.LetterKey(
 private fun FunctionRow(
     onPunctuation: (String) -> Unit,
     onSpace: () -> Unit,
-    onBackspace: () -> Unit,
-    onBackspaceLong: () -> Unit,
     onEnter: () -> Unit,
     onEmoji: () -> Unit,
     onPunctuationPanel: () -> Unit,
@@ -152,20 +159,12 @@ private fun FunctionRow(
     ) {
         EmojiKey(onEmoji = onEmoji, onPunctuationPanel = onPunctuationPanel, weight = 1.0f)
         PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
-        KeyCap(onClick = onSpace, weight = 2.0f, height = 52.dp, tone = KeyTone.ACTION) {
+        KeyCap(onClick = onSpace, weight = 3.0f, height = 52.dp, tone = KeyTone.ACTION) {
             Text(text = "空格", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
         PunctuationKey(primary = "。", secondary = "！", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
         PunctuationKey(primary = "、", secondary = ".", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
-        LongPressKey(
-            onClick = onBackspace,
-            onLongClick = onBackspaceLong,
-            filled = true,
-            modifier = Modifier.weight(1.2f),
-        ) {
-            Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
-        }
-        KeyCap(onClick = onEnter, weight = 1.4f, height = 52.dp, tone = KeyTone.ACTION) {
+        KeyCap(onClick = onEnter, weight = 1.6f, height = 52.dp, tone = KeyTone.ACTION) {
             Text(text = "換行", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
     }

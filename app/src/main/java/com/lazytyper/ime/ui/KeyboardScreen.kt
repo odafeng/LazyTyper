@@ -37,6 +37,7 @@ fun KeyboardScreen(
     onDeleteLine: () -> Unit,
     onEnter: () -> Unit,
     onSwitchKeyboard: () -> Unit,
+    onOpenSettings: () -> Unit,
     voiceState: VoiceUiState,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
@@ -68,6 +69,7 @@ fun KeyboardScreen(
                     if (it.isChinese) chineseMode = it
                 },
                 onSwitchKeyboard = onSwitchKeyboard,
+                onOpenSettings = onOpenSettings,
             )
             when (overlay) {
                 Overlay.NONE ->

@@ -1,6 +1,7 @@
 package com.lazytyper.ime
 
 import android.content.ClipboardManager
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.KeyEvent
@@ -152,6 +153,7 @@ class LazyTyperService :
                         onDeleteLine = ::deleteCurrentLine,
                         onEnter = ::sendEnter,
                         onSwitchKeyboard = ::showKeyboardPicker,
+                        onOpenSettings = ::openSettings,
                         voiceState = voiceState,
                         onStartListening = ::startListening,
                         onStopListening = { whisperInput.stop() },
@@ -326,6 +328,14 @@ class LazyTyperService :
     // Open the system "choose input method" dialog so the user can switch to another keyboard.
     private fun showKeyboardPicker() {
         (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)?.showInputMethodPicker()
+    }
+
+    // Open LazyTyper's own settings screen from the keyboard (a Service must request a new task).
+    private fun openSettings() {
+        val intent =
+            Intent(this, SettingsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
     }
 
     // Send a real Enter key so the target field decides newline vs. submit action.
