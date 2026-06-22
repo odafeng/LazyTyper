@@ -6,13 +6,17 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Personal, gitignored backend defaults baked into BuildConfig so a single-user build needs no
-// in-app setup and survives reinstalls. Absent on CI / the public repo → fields are "" (no secret
-// ever ships publicly); the in-app settings still override whatever is baked here.
+// Personal single-user build: the owner's backend URL + token are baked in as the BuildConfig
+// defaults so a fresh install (incl. the CI-built APK) just works with no in-app setup. An optional
+// gitignored secrets.properties overrides them locally; the in-app settings still override at runtime.
+// NOTE: this private repo intentionally ships the personal APP_TOKEN in the APK — acceptable for a
+// single user, but anyone with the APK could call this backend, so rotate the token if it leaks.
 val secrets =
     Properties().apply {
         rootProject.file("secrets.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
+val defaultBackendUrl = "https://lazytyper.vercel.app"
+val defaultAppToken = "20ca13f0872bd8dbb7ef7c0d8b2e0d8ff7cee31423fcd880"
 
 android {
     namespace = "com.lazytyper.ime"
@@ -25,8 +29,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "BACKEND_URL", "\"${secrets.getProperty("BACKEND_URL", "")}\"")
-        buildConfigField("String", "APP_TOKEN", "\"${secrets.getProperty("APP_TOKEN", "")}\"")
+        buildConfigField("String", "BACKEND_URL", "\"${secrets.getProperty("BACKEND_URL", defaultBackendUrl)}\"")
+        buildConfigField("String", "APP_TOKEN", "\"${secrets.getProperty("APP_TOKEN", defaultAppToken)}\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
