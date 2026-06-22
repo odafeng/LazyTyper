@@ -23,6 +23,12 @@ class ClipboardHistory(context: Context) {
     /** Recent clips, newest first. */
     fun items(): List<String> = entries
 
+    /** Forget all remembered clips (the history panel's 清除 action). */
+    fun clear() {
+        entries = emptyList()
+        runCatching { file.delete() }
+    }
+
     /** Remember [text] as the most recent clip (no-op for blank / over-long content). */
     fun add(text: String) {
         val trimmed = text.trim()

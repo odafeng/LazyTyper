@@ -33,6 +33,7 @@ fun ModeBar(
     onSelect: (InputMode) -> Unit,
     onSwitchKeyboard: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenClipboard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -56,6 +57,17 @@ fun ModeBar(
                 text = "LazyTyper",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // 📋 opens the clipboard / voice-dictation history to re-paste a past result.
+            Text(
+                text = "📋",
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenClipboard)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
             )
             // ⚙ opens LazyTyper's own settings (AI backend, custom words, personalisation…).
             Text(

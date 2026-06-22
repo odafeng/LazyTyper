@@ -44,6 +44,8 @@ fun KeyboardScreen(
     modifier: Modifier = Modifier,
     clipboard: List<String> = emptyList(),
     onPasteClip: (String) -> Unit = {},
+    history: List<String> = emptyList(),
+    onClearHistory: () -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(InputMode.VOICE) }
     // The last-used Chinese sub-mode, so the shared Chinese segment resumes it from EN/VOICE.
@@ -70,6 +72,7 @@ fun KeyboardScreen(
                 },
                 onSwitchKeyboard = onSwitchKeyboard,
                 onOpenSettings = onOpenSettings,
+                onOpenClipboard = { overlay = Overlay.CLIPBOARD },
             )
             when (overlay) {
                 Overlay.NONE ->
@@ -109,6 +112,18 @@ fun KeyboardScreen(
                         // EN mode defaults to 半形 (ASCII) punctuation; Chinese modes stay 全形.
                         defaultWidth =
                             if (mode == InputMode.EN) PunctuationWidth.HALF else PunctuationWidth.FULL,
+                    )
+                }
+                Overlay.CLIPBOARD -> {
+                    OverlayHeader(title = "剪貼簿 / 語音紀錄")
+                    ClipboardPanel(
+                        items = history,
+                        onPaste = onCommit,
+                        onClear = onClearHistory,
+                        onBackspace = onBackspace,
+                        onDeleteLine = onDeleteLine,
+                        onEnter = onEnter,
+                        onClose = { overlay = Overlay.NONE },
                     )
                 }
             }

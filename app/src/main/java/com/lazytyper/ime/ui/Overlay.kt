@@ -9,4 +9,5 @@ enum class Overlay {
     NONE,
     EMOJI,
     PUNCTUATION,
+    CLIPBOARD,
 }

@@ -90,6 +90,10 @@ class LazyTyperService :
     // Compose-observable recent clipboard entries, refreshed when the keyboard gains focus.
     private val clipboardState = mutableStateOf<List<String>>(emptyList())
 
+    // Full clipboard + voice-dictation history shown in the 剪貼簿/語音紀錄 overlay (always available,
+    // unlike the gated chips above). Refreshed on focus and after each voice result.
+    private val historyState = mutableStateOf<List<String>>(emptyList())
+
     // IME-scoped scope for the network refine action; cancelled in onDestroy.
     private val imeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -159,6 +163,8 @@ class LazyTyperService :
                         onStopListening = { whisperInput.stop() },
                         clipboard = clipboardState.value,
                         onPasteClip = ::commit,
+                        history = historyState.value,
+                        onClearHistory = ::clearHistory,
                     )
                 }
             }
@@ -196,6 +202,7 @@ class LazyTyperService :
                 ?.coerceToText(this)
                 ?.toString()
         if (!clip.isNullOrBlank()) clipboardHistory.add(clip)
+        historyState.value = clipboardHistory.items()
         // Only offer the chips right after the user copied something (clip is recent) AND the field is
         // empty — so they show when useful (paste what you just copied) instead of nagging on every
         // focus. After the freshness window they stop appearing on their own.
@@ -273,10 +280,19 @@ class LazyTyperService :
     }
 
     /** Commit a finished voice result AND feed it to the on-device learner so dictation teaches the
-     *  pinyin engine the user's own words/pairings over time. */
+     *  pinyin engine the user's own words/pairings over time. Also saved to the history overlay so
+     *  any past dictation can be re-pasted later. */
     private fun commitVoice(text: String) {
         commit(text)
         engine.learnText(text)
+        clipboardHistory.add(text)
+        historyState.value = clipboardHistory.items()
+    }
+
+    /** Wipe the clipboard / voice-dictation history (the overlay's 清除 action). */
+    private fun clearHistory() {
+        clipboardHistory.clear()
+        historyState.value = emptyList()
     }
 
     // Execute a spoken editing command on the current field.
