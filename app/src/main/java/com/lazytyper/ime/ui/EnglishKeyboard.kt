@@ -43,7 +43,7 @@ fun EnglishKeyboard(
     clipboard: List<String> = emptyList(),
     onPasteClip: (String) -> Unit = {},
 ) {
-    var shifted by remember { mutableStateOf(false) }
+    var shift by remember { mutableStateOf(ShiftState.OFF) }
     var buffer by remember { mutableStateOf("") }
 
     // The half-typed word lives only here (the editor sees nothing until commit), so flush it
@@ -93,13 +93,25 @@ fun EnglishKeyboard(
         EnglishKeymap.rows.forEach { row ->
             KeyRow(
                 row = row,
-                label = { EnglishKeymap.applyShift(it, shifted).toString() },
-                onKey = { buffer += EnglishKeymap.applyShift(it, shifted).toString() },
+                label = { EnglishKeymap.applyShift(it, shift != ShiftState.OFF).toString() },
+                onKey = {
+                    buffer += EnglishKeymap.applyShift(it, shift != ShiftState.OFF).toString()
+                    // 首字大寫:一次性的 Shift 在打出一個字母後就回到小寫;全大寫 (LOCKED) 維持不變。
+                    if (shift == ShiftState.ONCE) shift = ShiftState.OFF
+                },
             )
         }
         FunctionRow(
-            shifted = shifted,
-            onShift = { shifted = !shifted },
+            shift = shift,
+            // 按一下 OFF→ONCE(首字大寫);再按一下 ONCE→LOCKED(全大寫);LOCKED→OFF。
+            onShift = {
+                shift =
+                    when (shift) {
+                        ShiftState.OFF -> ShiftState.ONCE
+                        ShiftState.ONCE -> ShiftState.LOCKED
+                        ShiftState.LOCKED -> ShiftState.OFF
+                    }
+            },
             onPeriod = {
                 flush()
                 onCommit(".")
@@ -137,7 +149,7 @@ private fun KeyRow(
 
 @Composable
 private fun FunctionRow(
-    shifted: Boolean,
+    shift: ShiftState,
     onShift: () -> Unit,
     onPeriod: () -> Unit,
     onSpace: () -> Unit,
@@ -151,15 +163,21 @@ private fun FunctionRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // OFF = plain; ONCE (首字大寫) & LOCKED (全大寫) both highlighted; LOCKED shows the ⇪ glyph.
+        val active = shift != ShiftState.OFF
         KeyCap(
             onClick = onShift,
             weight = 1.4f,
             height = 52.dp,
-            tone = if (shifted) KeyTone.ACCENT else KeyTone.SURFACE,
+            tone = if (active) KeyTone.ACCENT else KeyTone.SURFACE,
         ) {
             val color =
-                if (shifted) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onSurface
-            Text(text = "⇧", fontSize = 18.sp, color = color)
+                if (active) {
+                    MaterialTheme.colorScheme.onTertiary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+            Text(text = if (shift == ShiftState.LOCKED) "⇪" else "⇧", fontSize = 18.sp, color = color)
         }
         EmojiKey(onEmoji = onEmoji, onPunctuationPanel = onPunctuationPanel)
         KeyCap(onClick = onSpace, weight = 3f, height = 52.dp, tone = KeyTone.ACTION) {
