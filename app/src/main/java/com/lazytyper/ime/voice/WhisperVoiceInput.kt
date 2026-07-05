@@ -10,10 +10,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -21,30 +24,37 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Cloud-Whisper dictation: records the user's speech with [MediaRecorder] (AAC/m4a, 16 kHz),
- * then on stop uploads it to the user's backend `/api/voice`, which runs Groq Whisper + Claude
- * cleanup and returns finished text. Unlike streaming recognition this is record-then-transcribe
- * (no live partial), so the status goes 錄音中… → 辨識中… → committed text.
+ * then on stop uploads it to the user's backend `/api/voice`, which runs Groq Whisper and
+ * returns the raw multilingual transcript. Unlike streaming recognition this is
+ * record-then-transcribe (no live partial), so the status goes 錄音中… → 辨識中… → committed text.
  *
  * The Groq/Anthropic keys never touch the app — only the backend URL + bearer token from
  * [AppConfig]. All callbacks fire on the main thread (the upload hops to IO and back).
  *
+ * @param sharedClient the IME-wide OkHttp client, so the upload reuses the TCP+TLS connection
+ *   that [warm] (and the refine warm-up) already established instead of paying a fresh
+ *   handshake to the US-hosted backend right when the user is waiting for text.
  * @param onState coarse listening on/off plus a short status string for the panel.
- * @param onFinal finished, already-cleaned text ready to commit.
+ * @param onFinal finished raw transcript ready for the caller's refine/commit pipeline.
  */
 class WhisperVoiceInput(
     private val context: Context,
     private val scope: CoroutineScope,
     private val config: AppConfig,
+    sharedClient: OkHttpClient,
     private val onState: (listening: Boolean, status: String) -> Unit,
     private val onFinal: (String) -> Unit,
 ) {
     private var recorder: MediaRecorder? = null
     private var outputFile: File? = null
     private var recording = false
+
+    // Derived from the shared client (same connection pool) with longer limits: a multi-minute
+    // dictation is a big upload, so the refine-sized timeouts would cut it off.
     private val client =
-        OkHttpClient.Builder()
-            .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
+        sharedClient.newBuilder()
             .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
+            .callTimeout(CALL_TIMEOUT_S, TimeUnit.SECONDS)
             .build()
 
     init {
@@ -58,6 +68,33 @@ class WhisperVoiceInput(
 
     /** Whisper needs the backend configured (it does the transcription). */
     fun isAvailable(): Boolean = config.isConfigured
+
+    /**
+     * Fire-and-forget GET to `/api/voice` when dictation starts, so the (possibly cold)
+     * serverless function AND the TLS connection are hot by the time the user stops talking
+     * and the latency-sensitive audio upload begins. Failures are ignored.
+     */
+    fun warm() {
+        if (!config.isConfigured) return
+        val request =
+            Request.Builder()
+                .url(config.backendUrl.trimEnd('/') + "/api/voice")
+                .get()
+                .build()
+        client.newCall(request).enqueue(
+            object : Callback {
+                override fun onFailure(
+                    call: Call,
+                    e: IOException,
+                ) = Unit
+
+                override fun onResponse(
+                    call: Call,
+                    response: Response,
+                ) = response.close()
+            },
+        )
+    }
 
     /** Begin recording. Safe to call when already recording. */
     fun start() {
@@ -115,8 +152,10 @@ class WhisperVoiceInput(
                     .onFailure { Log.w(TAG, "transcribe failed", it) }
                     .getOrNull()
             file.delete()
-            if (!text.isNullOrEmpty()) onFinal(text)
+            // State BEFORE onFinal: onFinal's own status (e.g. "AI 整理中…") must not be
+            // overwritten by the idle prompt while the refine is still running.
             onState(false, if (text == null) STATUS_ERROR else STATUS_IDLE)
+            if (!text.isNullOrEmpty()) onFinal(text)
         }
     }
 
@@ -161,8 +200,8 @@ class WhisperVoiceInput(
         const val TAG = "WhisperVoiceInput"
         const val SAMPLE_RATE = 16_000
         const val BIT_RATE = 64_000
-        const val CONNECT_TIMEOUT_S = 10L
         const val READ_TIMEOUT_S = 60L
+        const val CALL_TIMEOUT_S = 75L // whole-call cap so a stalled upload can't hang forever
         val JSON = "application/json; charset=utf-8".toMediaType()
 
         // No "recording" text — the pulsing red mic button is the cue (user preference).

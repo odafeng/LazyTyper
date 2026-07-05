@@ -32,7 +32,11 @@ async function completeAnthropic(system: string, user: string): Promise<string> 
   const message = await anthropic.messages.create({
     model: ANTHROPIC_MODEL,
     max_tokens: 1024,
-    system,
+    // Cache the stable prefix (cleanup rules + the user's style profile) across utterances: a
+    // dictation session fires several refine calls well inside the 5-minute ephemeral TTL, so
+    // repeat calls skip reprocessing ~1-2k input tokens (faster TTFT, ~90% cheaper input). A
+    // prompt below the model's minimum cacheable size is silently uncached — no downside.
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: user }],
   });
   return message.content

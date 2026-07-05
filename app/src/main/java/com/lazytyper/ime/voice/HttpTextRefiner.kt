@@ -123,6 +123,9 @@ class HttpTextRefiner(
             OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
+                // Whole-call cap: the raw transcript is already on screen while the refine runs,
+                // so a stalled polish should give up (and be skipped) rather than hang the status.
+                .callTimeout(15, TimeUnit.SECONDS)
                 .build()
     }
 }

@@ -32,6 +32,7 @@ import com.lazytyper.ime.ui.theme.LazyTyperTheme
 import com.lazytyper.ime.voice.HttpTextRefiner
 import com.lazytyper.ime.voice.RefineError
 import com.lazytyper.ime.voice.VoiceCommand
+import com.lazytyper.ime.voice.VoiceRefineSwap
 import com.lazytyper.ime.voice.VoiceUiState
 import com.lazytyper.ime.voice.WhisperVoiceInput
 import kotlinx.coroutines.CoroutineScope
@@ -108,12 +109,14 @@ class LazyTyperService :
     // Cloud-Whisper dictation (record → Groq Whisper → our refine pipeline). Whisper is genuinely
     // multilingual, so 中英混講 transcribes far better than a language-locked streaming model. The raw
     // transcript still flows through [refineAndCommit] so the user's style profile, context and spoken
-    // editing commands all apply exactly as before.
+    // editing commands all apply exactly as before. Shares [httpClient] so the audio upload reuses
+    // the warm TLS connection instead of opening its own pool.
     private val whisperInput by lazy {
         WhisperVoiceInput(
             context = this,
             scope = imeScope,
             config = appConfig,
+            sharedClient = httpClient,
             onState = { listening, status ->
                 voiceState.listening.value = listening
                 voiceState.status.value = status
@@ -224,25 +227,25 @@ class LazyTyperService :
         if (clipboardState.value.isNotEmpty()) clipboardState.value = emptyList()
     }
 
-    /**
-     * A finished raw voice transcript from Deepgram. Typeless-style, it's cleaned by the cloud AI
-     * (Claude) before anything reaches the field — fillers removed, smart punctuation, Traditional
-     * Chinese. On any failure we commit the RAW transcript (never an error string) so text is never
-     * silently dropped.
-     */
+    /** Start dictation: snapshot context, pre-warm both backend functions, begin recording. */
     private fun startListening() {
         // Snapshot the field's existing text before dictation, so the refiner sees the prior context.
         voiceContextBefore = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString().orEmpty()
-        // Wake the refine function now so it's hot by the time the user stops talking (no cold start).
-        if (appConfig.isConfigured) HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient).warm()
+        // Wake BOTH serverless functions now (and establish the pooled TLS connection) so they're
+        // hot by the time the user stops talking: /api/voice takes the upload, /api/refine the polish.
+        if (appConfig.isConfigured) {
+            HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient).warm()
+            whisperInput.warm()
+        }
         whisperInput.start()
     }
 
     /**
-     * A finished raw voice transcript from Deepgram. Nothing is shown on screen while recognising
-     * (the pulsing mic is the only cue); only the finished, Claude-cleaned text is committed once it
-     * is ready. On any failure we commit the on-device Traditional conversion of the raw transcript
-     * (never an error string) so text is never silently dropped.
+     * A finished raw voice transcript from Whisper. Typeless-style, the (on-device Traditional)
+     * raw text is committed IMMEDIATELY so the user never waits on Claude to see their words;
+     * the cloud cleanup then replaces it in place once ready. The swap only happens while the
+     * cursor still sits right after the committed text (see [VoiceRefineSwap]) — any edit the
+     * user made in the meantime wins over the polish. On refine failure the raw text simply stays.
      */
     private fun refineAndCommit(raw: String) {
         if (raw.isEmpty()) return
@@ -252,29 +255,38 @@ class LazyTyperService :
             runVoiceCommand(it)
             return
         }
-        val converted = s2t.convert(raw) // Traditional fallback if the cloud refine is off/fails
-        val cloud =
-            if (appConfig.isConfigured) {
-                HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient)
-            } else {
-                null
-            }
-        if (cloud == null) {
+        val converted = s2t.convert(raw)
+        if (!appConfig.isConfigured) {
             commitVoice(converted)
             return
         }
-        // Wait for the cloud cleanup, then commit the finished text in one go. The mic is already
-        // off, so show "整理中…" as the cue until the cleaned text lands.
+        commit(converted)
         voiceState.status.value = STATUS_REFINING
+        val cloud = HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient)
         imeScope.launch {
-            val text =
+            val refined =
                 try {
                     cloud.refine(raw, voiceContextBefore, appConfig.voiceStyle)
                 } catch (e: RefineError) {
-                    Log.w(TAG, "AI refine failed, committing raw transcript", e)
+                    Log.w(TAG, "AI refine failed, keeping raw transcript", e)
                     converted
                 }
-            commitVoice(text)
+            val ic = currentInputConnection
+            val swap =
+                ic != null &&
+                    VoiceRefineSwap.shouldSwap(
+                        textBeforeCursor = ic.getTextBeforeCursor(converted.length, 0),
+                        committed = converted,
+                        refined = refined,
+                    )
+            if (swap && ic != null) {
+                // One batch edit so the target app sees a single atomic replace, not a flicker.
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(converted.length, 0)
+                ic.commitText(refined, 1)
+                ic.endBatchEdit()
+            }
+            engine.learnText(if (swap) refined else converted)
             voiceState.status.value = STATUS_READY
         }
     }

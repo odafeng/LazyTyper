@@ -12,6 +12,13 @@ import { safeRefine } from "../lib/sanitize";
  * Resp: { "text": "<cleaned>", "raw": "<whisper transcript>" }
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // Warm-up ping: the app GETs this when dictation starts so the function (and the TLS
+  // connection) is already hot by the time the latency-sensitive audio upload arrives.
+  // Returns immediately, no Groq/Claude call.
+  if (req.method === "GET") {
+    res.status(200).json({ ok: true });
+    return;
+  }
   if (req.method !== "POST") {
     res.status(405).json({ error: "method_not_allowed" });
     return;
