@@ -4,7 +4,8 @@
 
 ## Status
 
-Accepted
+Superseded by [0007](0007-single-trip-voice-commit-once.md) — 實機前使用者即確認不要
+「字會變」的兩段式上屏（第二次否決，第一次為 2026-06-17），改採單趟合併、一次上屏。
 
 ## Context
 

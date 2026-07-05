@@ -1,14 +1,17 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
 import { transcribe } from "../lib/groq";
-import { REFINE_SYSTEM } from "../lib/prompts";
+import { REFINE_SYSTEM, withContext, withStyle } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
+import { toTraditional } from "../lib/zh";
 
 /**
  * Voice endpoint: base64 audio in -> Groq Whisper transcription -> Claude cleanup -> text out.
- * Doing both steps server-side keeps it to a single round trip from the keyboard.
+ * Doing both steps server-side keeps it to a single round trip from the keyboard. The optional
+ * context (text before the cursor) and style (the user's style profile) personalise the cleanup
+ * exactly like /api/refine does; style falls back to the server-side USER_STYLE env var.
  *
- * Body: { "audio": "<base64>", "mime": "audio/mp4" }
+ * Body: { "audio": "<base64>", "mime": "audio/mp4", "context"?: string, "style"?: string }
  * Resp: { "text": "<cleaned>", "raw": "<whisper transcript>" }
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -39,14 +42,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(200).json({ text: "", raw: "" });
       return;
     }
-    // Transcribe-only: the app runs its own refine pass (with the user's style + cursor context),
-    // so skip the server-side Claude cleanup and return just the raw multilingual transcript.
+    // Transcribe-only (older app versions): return just the raw multilingual transcript and let
+    // the app run its own refine pass.
     if (req.body?.transcribeOnly === true) {
       res.status(200).json({ text: raw, raw });
       return;
     }
-    const text = safeRefine(raw, await complete(REFINE_SYSTEM, raw));
-    res.status(200).json({ text, raw });
+    const context = (req.body?.context ?? "").toString();
+    const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
+    try {
+      const text = safeRefine(raw, await complete(REFINE_SYSTEM + withStyle(style), withContext(raw, context)));
+      res.status(200).json({ text, raw });
+    } catch {
+      // The transcript is worth more than the polish: if the LLM call fails, return the
+      // (Traditional) raw text instead of failing the whole utterance.
+      res.status(200).json({ text: toTraditional(raw), raw });
+    }
   } catch (e) {
     res.status(500).json({ error: e instanceof Error ? e.message : "error" });
   }

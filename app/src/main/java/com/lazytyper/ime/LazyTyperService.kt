@@ -3,7 +3,6 @@ package com.lazytyper.ime
 import android.content.ClipboardManager
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -30,16 +29,13 @@ import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.AccentTheme
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
 import com.lazytyper.ime.voice.HttpTextRefiner
-import com.lazytyper.ime.voice.RefineError
 import com.lazytyper.ime.voice.VoiceCommand
-import com.lazytyper.ime.voice.VoiceRefineSwap
 import com.lazytyper.ime.voice.VoiceUiState
 import com.lazytyper.ime.voice.WhisperVoiceInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * The LazyTyper keyboard. An [InputMethodService] is not an Activity, so to host
@@ -121,13 +117,9 @@ class LazyTyperService :
                 voiceState.listening.value = listening
                 voiceState.status.value = status
             },
-            onFinal = ::refineAndCommit,
+            onFinal = ::commitVoiceResult,
         )
     }
-
-    // The text before the cursor captured when dictation starts, so the refiner sees the context
-    // that preceded this utterance (not the live transcript we are about to compose into the field).
-    private var voiceContextBefore = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -227,27 +219,26 @@ class LazyTyperService :
         if (clipboardState.value.isNotEmpty()) clipboardState.value = emptyList()
     }
 
-    /** Start dictation: snapshot context, pre-warm both backend functions, begin recording. */
+    /** Start dictation: snapshot context, pre-warm the backend function, begin recording. */
     private fun startListening() {
-        // Snapshot the field's existing text before dictation, so the refiner sees the prior context.
-        voiceContextBefore = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString().orEmpty()
-        // Wake BOTH serverless functions now (and establish the pooled TLS connection) so they're
-        // hot by the time the user stops talking: /api/voice takes the upload, /api/refine the polish.
-        if (appConfig.isConfigured) {
-            HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient).warm()
-            whisperInput.warm()
-        }
-        whisperInput.start()
+        // Text already before the cursor, so the backend cleanup sees the prior context.
+        val contextBefore = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString().orEmpty()
+        // Wake /api/voice now (and establish the pooled TLS connection) so both are hot by the
+        // time the user stops talking and the latency-sensitive upload starts.
+        whisperInput.warm()
+        whisperInput.start(contextBefore = contextBefore, style = appConfig.voiceStyle)
     }
 
     /**
-     * A finished raw voice transcript from Whisper. Typeless-style, the (on-device Traditional)
-     * raw text is committed IMMEDIATELY so the user never waits on Claude to see their words;
-     * the cloud cleanup then replaces it in place once ready. The swap only happens while the
-     * cursor still sits right after the committed text (see [VoiceRefineSwap]) — any edit the
-     * user made in the meantime wins over the polish. On refine failure the raw text simply stays.
+     * A finished voice result from the backend's single round trip (Whisper + Claude cleanup in
+     * one invocation). The text appears EXACTLY ONCE, already clean — the user explicitly rejected
+     * commit-raw-then-replace ("字會變"), so nothing reaches the field until the cleaned text is
+     * ready. [refined] falls back to the on-device Traditional conversion of [raw] when blank.
      */
-    private fun refineAndCommit(raw: String) {
+    private fun commitVoiceResult(
+        raw: String,
+        refined: String,
+    ) {
         if (raw.isEmpty()) return
         // A spoken editing command ("刪掉最後一句", "換行", "句號") edits the field instead of being
         // typed; only whole-utterance matches qualify, so ordinary dictation is unaffected.
@@ -255,40 +246,7 @@ class LazyTyperService :
             runVoiceCommand(it)
             return
         }
-        val converted = s2t.convert(raw)
-        if (!appConfig.isConfigured) {
-            commitVoice(converted)
-            return
-        }
-        commit(converted)
-        voiceState.status.value = STATUS_REFINING
-        val cloud = HttpTextRefiner(appConfig.backendUrl, appConfig.appToken, httpClient)
-        imeScope.launch {
-            val refined =
-                try {
-                    cloud.refine(raw, voiceContextBefore, appConfig.voiceStyle)
-                } catch (e: RefineError) {
-                    Log.w(TAG, "AI refine failed, keeping raw transcript", e)
-                    converted
-                }
-            val ic = currentInputConnection
-            val swap =
-                ic != null &&
-                    VoiceRefineSwap.shouldSwap(
-                        textBeforeCursor = ic.getTextBeforeCursor(converted.length, 0),
-                        committed = converted,
-                        refined = refined,
-                    )
-            if (swap && ic != null) {
-                // One batch edit so the target app sees a single atomic replace, not a flicker.
-                ic.beginBatchEdit()
-                ic.deleteSurroundingText(converted.length, 0)
-                ic.commitText(refined, 1)
-                ic.endBatchEdit()
-            }
-            recordVoiceResult(if (swap) refined else converted)
-            voiceState.status.value = STATUS_READY
-        }
+        commitVoice(refined.ifBlank { s2t.convert(raw) })
     }
 
     /** Commit a finished voice result and run the shared bookkeeping. */
@@ -394,11 +352,8 @@ class LazyTyperService :
     }
 
     private companion object {
-        const val TAG = "LazyTyperService"
         const val MAX_LINE_SCAN = 1000
         const val CONTEXT_CHARS = 200 // text-before-cursor sent to the cloud refiner for tone matching
         const val CLIP_RECENT_MS = 60_000L // only show clipboard chips within this long after copying
-        const val STATUS_REFINING = "AI 整理中…" // shown after stop while waiting for the cloud cleanup
-        const val STATUS_READY = "點擊麥克風開始說話" // idle prompt once the cleaned text is committed
     }
 }
