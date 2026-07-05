@@ -286,16 +286,21 @@ class LazyTyperService :
                 ic.commitText(refined, 1)
                 ic.endBatchEdit()
             }
-            engine.learnText(if (swap) refined else converted)
+            recordVoiceResult(if (swap) refined else converted)
             voiceState.status.value = STATUS_READY
         }
     }
 
-    /** Commit a finished voice result AND feed it to the on-device learner so dictation teaches the
-     *  pinyin engine the user's own words/pairings over time. Also saved to the history overlay so
-     *  any past dictation can be re-pasted later. */
+    /** Commit a finished voice result and run the shared bookkeeping. */
     private fun commitVoice(text: String) {
         commit(text)
+        recordVoiceResult(text)
+    }
+
+    /** Feed a finished voice result to the on-device learner (so dictation teaches the pinyin
+     *  engine the user's own words/pairings) and the history overlay (so any past dictation can
+     *  be re-pasted later). */
+    private fun recordVoiceResult(text: String) {
         engine.learnText(text)
         clipboardHistory.add(text)
         historyState.value = clipboardHistory.items()
