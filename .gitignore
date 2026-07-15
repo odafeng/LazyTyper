@@ -22,3 +22,7 @@ native/libchewing/build/
 
 # Local secrets baked into BuildConfig (backend URL + APP token)
 secrets.properties
+
+# Personal seed-learning data baked into local builds only (private chat corpus + personal words)
+app/src/main/assets/seed_corpus.txt
+app/src/main/assets/seed_custom_words.txt

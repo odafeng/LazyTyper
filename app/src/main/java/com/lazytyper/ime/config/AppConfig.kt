@@ -79,6 +79,16 @@ class AppConfig(context: Context) {
             prefs.edit().putString(KEY_ACCENT, value).apply()
         }
 
+    /**
+     * Fingerprint of the baked-in seed-learning assets last imported (see
+     * [com.lazytyper.ime.learn.SeedLearning]); empty until the first import.
+     */
+    var seedFingerprint: String
+        get() = prefs.getString(KEY_SEED_FINGERPRINT, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_SEED_FINGERPRINT, value).apply()
+        }
+
     val isConfigured: Boolean
         get() = backendUrl.isNotEmpty() && appToken.isNotEmpty()
 
@@ -90,5 +100,6 @@ class AppConfig(context: Context) {
         const val KEY_VOICE_STYLE = "voice_style"
         const val KEY_CUSTOM_WORDS = "custom_words"
         const val KEY_ACCENT = "accent_theme"
+        const val KEY_SEED_FINGERPRINT = "seed_fingerprint"
     }
 }

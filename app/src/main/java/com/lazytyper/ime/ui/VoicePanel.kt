@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -110,8 +111,8 @@ fun VoicePanel(
         // Always-available punctuation, committed straight into the field.
         TapRow(items = listOf("，", "。", "！", "？", "…"), fontSize = 22.sp, onCommit = onCommit)
 
-        // Basic editing keys + the 😀 key (tap → emoji panel, long-press → full punctuation grid),
-        // so voice dictation can reach the same emoji/punctuation panels as the other keyboards.
+        // Basic editing keys + the 😀 / 符 keys (emoji panel / full punctuation grid), so voice
+        // dictation can reach the same emoji/punctuation panels as the other keyboards.
         VoiceActionRow(
             onSpace = { onCommit(" ") },
             onEnter = onEnter,
@@ -169,11 +170,21 @@ private fun VoiceActionRow(
     ) {
         EmojiKey(onEmoji = onEmoji, weight = 1.2f)
         SymbolKey(onPunctuationPanel = onPunctuationPanel, weight = 1.2f)
-        Button(onClick = onEnter, modifier = Modifier.weight(2f).height(48.dp)) {
-            Text(text = "換行", fontSize = 16.sp)
+        // Slim contentPadding + no wrapping: the row gained keys, and the Button default 24.dp
+        // side padding was squeezing "換行" onto two lines.
+        Button(
+            onClick = onEnter,
+            modifier = Modifier.weight(2f).height(48.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+        ) {
+            Text(text = "換行", fontSize = 16.sp, maxLines = 1, softWrap = false)
         }
-        Button(onClick = onSpace, modifier = Modifier.weight(3f).height(48.dp)) {
-            Text(text = "空格", fontSize = 16.sp)
+        Button(
+            onClick = onSpace,
+            modifier = Modifier.weight(3f).height(48.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+        ) {
+            Text(text = "空格", fontSize = 16.sp, maxLines = 1, softWrap = false)
         }
         // Long-press ⌫ deletes the whole line, matching the other panels.
         LongPressKey(

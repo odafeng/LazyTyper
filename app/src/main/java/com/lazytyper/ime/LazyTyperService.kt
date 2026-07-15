@@ -25,6 +25,7 @@ import com.lazytyper.ime.engine.ClipboardHistory
 import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.engine.SimplifiedToTraditional
+import com.lazytyper.ime.learn.SeedLearning
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.AccentTheme
 import com.lazytyper.ime.ui.theme.LazyTyperTheme
@@ -36,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * The LazyTyper keyboard. An [InputMethodService] is not an Activity, so to host
@@ -125,6 +127,12 @@ class LazyTyperService :
         super.onCreate()
         savedStateController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        // Baked-in seed learning (owner's corpus + personal words) — a no-op two-string compare
+        // when already imported, so it never slows keyboard startup; the running engine picks the
+        // result up via the reloadLearning / customWords checks in onStartInputView.
+        imeScope.launch(Dispatchers.IO) {
+            runCatching { SeedLearning.importIfNeeded(this@LazyTyperService) }
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -153,6 +161,7 @@ class LazyTyperService :
                         onEnter = ::sendEnter,
                         onSwitchKeyboard = ::showKeyboardPicker,
                         onOpenSettings = ::openSettings,
+                        onCollapse = { requestHideSelf(0) },
                         voiceState = voiceState,
                         onStartListening = ::startListening,
                         onStopListening = { whisperInput.stop() },

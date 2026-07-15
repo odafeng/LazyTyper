@@ -21,9 +21,9 @@ import com.lazytyper.ime.voice.VoiceUiState
 
 /**
  * Root keyboard composable, Typeless-style. A top segmented [ModeBar] switches the active
- * [InputMode] (VOICE / EN / PINYIN). The body shows that mode's panel, with a persistent
- * corner key ([CornerEmojiKey]) that latches open an [Overlay] (tap → emoji, long-press →
- * punctuation). While an overlay is open it replaces the body and offers a "返回鍵盤"
+ * [InputMode] (VOICE / EN / PINYIN). The body shows that mode's panel, whose function row
+ * carries the [EmojiKey] / [SymbolKey] pair that latches open an [Overlay] (emoji / punctuation).
+ * While an overlay is open it replaces the body and offers a "返回鍵盤"
  * affordance back to the current mode. Default mode = VOICE.
  *
  * The engine is mutable and external to Compose, so [tick] (in [PinyinPanel]) is bumped
@@ -38,6 +38,7 @@ fun KeyboardScreen(
     onEnter: () -> Unit,
     onSwitchKeyboard: () -> Unit,
     onOpenSettings: () -> Unit,
+    onCollapse: () -> Unit,
     voiceState: VoiceUiState,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
@@ -73,6 +74,7 @@ fun KeyboardScreen(
                 onSwitchKeyboard = onSwitchKeyboard,
                 onOpenSettings = onOpenSettings,
                 onOpenClipboard = { overlay = Overlay.CLIPBOARD },
+                onCollapse = onCollapse,
             )
             when (overlay) {
                 Overlay.NONE ->

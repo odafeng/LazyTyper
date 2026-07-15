@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -34,6 +37,7 @@ fun ModeBar(
     onSwitchKeyboard: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenClipboard: () -> Unit,
+    onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -42,44 +46,19 @@ fun ModeBar(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // ⌨ opens the system keyboard picker to switch to another installed keyboard.
-            Text(
-                text = "⌨",
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onSwitchKeyboard)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
+            // Opens the system keyboard picker to switch to another installed keyboard.
+            BarIcon(icon = ImeIcons.Keyboard, description = "切換輸入法", onClick = onSwitchKeyboard)
             Text(
                 text = "LazyTyper",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // 📋 opens the clipboard / voice-dictation history to re-paste a past result.
-            Text(
-                text = "📋",
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenClipboard)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            // ⚙ opens LazyTyper's own settings (AI backend, custom words, personalisation…).
-            Text(
-                text = "⚙",
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.tertiary,
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenSettings)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
+            // Opens the clipboard / voice-dictation history to re-paste a past result.
+            BarIcon(icon = ImeIcons.ContentPaste, description = "剪貼簿", onClick = onOpenClipboard)
+            // Opens LazyTyper's own settings (AI backend, custom words, personalisation…).
+            BarIcon(icon = ImeIcons.Settings, description = "設定", onClick = onOpenSettings)
+            // Collapses (hides) the keyboard without switching apps.
+            BarIcon(icon = ImeIcons.KeyboardHide, description = "收合鍵盤", onClick = onCollapse)
         }
         Row(
             modifier =
@@ -116,6 +95,26 @@ fun ModeBar(
             )
         }
     }
+}
+
+/** A small tinted icon button in the bar's left cluster — same hit target as the old text glyphs. */
+@Composable
+private fun BarIcon(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Icon(
+        imageVector = icon,
+        contentDescription = description,
+        tint = MaterialTheme.colorScheme.tertiary,
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .size(20.dp),
+    )
 }
 
 @Composable

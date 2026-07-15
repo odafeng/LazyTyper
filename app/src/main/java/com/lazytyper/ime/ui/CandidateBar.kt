@@ -3,20 +3,22 @@ package com.lazytyper.ime.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +64,12 @@ fun CandidateBar(
         ) {
             if (showClips) {
                 itemsIndexed(clipboard) { _, clip ->
-                    CandidateChip(text = clipLabel(clip), selected = false, onClick = { onPasteClip(clip) })
+                    CandidateChip(
+                        text = clipLabel(clip),
+                        selected = false,
+                        onClick = { onPasteClip(clip) },
+                        icon = ImeIcons.ContentPaste,
+                    )
                 }
             } else {
                 itemsIndexed(candidates) { index, candidate ->
@@ -73,10 +80,10 @@ fun CandidateBar(
     }
 }
 
-/** A one-line, truncated label for a clipboard entry, prefixed so it reads as a paste action. */
+/** A one-line, truncated label for a clipboard entry; the chip's paste icon marks it as a clip. */
 private fun clipLabel(clip: String): String {
     val flat = clip.replace('\n', ' ').trim()
-    return "📋 " + if (flat.length > CLIP_LABEL_MAX) flat.take(CLIP_LABEL_MAX) + "…" else flat
+    return if (flat.length > CLIP_LABEL_MAX) flat.take(CLIP_LABEL_MAX) + "…" else flat
 }
 
 private const val CLIP_LABEL_MAX = 16
@@ -86,6 +93,7 @@ private fun CandidateChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
 ) {
     val background =
         if (selected) {
@@ -93,18 +101,27 @@ private fun CandidateChip(
         } else {
             MaterialTheme.colorScheme.surface
         }
-    Box(
+    Row(
         modifier =
             Modifier
                 .clip(MaterialTheme.shapes.small)
                 .background(background)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
         Text(
             text = text,
-            fontSize = 20.sp,
+            fontSize = if (icon != null) 16.sp else 20.sp,
             color = if (selected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
