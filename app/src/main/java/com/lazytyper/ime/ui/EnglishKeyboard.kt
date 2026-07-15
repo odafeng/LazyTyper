@@ -23,7 +23,8 @@ import com.lazytyper.ime.keymap.EnglishKeymap
  * English QWERTY (EN mode). Letters build a local composing word (shown in the [CandidateBar],
  * NOT yet in the editor) and [englishCandidates] offers completions + typo corrections for it:
  * the literal text leads (always committable verbatim), then frequency-ranked dictionary words.
- * Space commits the word verbatim + a space; tapping a candidate commits that word + a space;
+ * Space commits the word then types the space it stands for; tapping a candidate commits just
+ * that word — no automatic trailing space is ever added.
  * Enter / punctuation / digits commit the word first. A Shift key toggles case. Styling reuses
  * [KeyCap] / [LongPressKey]. The half-typed word is flushed on dispose so it is never lost when
  * the user switches mode or hides the keyboard.
@@ -63,10 +64,9 @@ fun EnglishKeyboard(
         }
     }
 
-    // Finish a chosen word with a trailing space (the word-selection convention).
+    // Finish a chosen word verbatim — no automatic trailing space; the user types spaces themselves.
     fun commitWord(word: String) {
         onCommit(word)
-        onCommit(" ")
         buffer = ""
     }
 
@@ -116,9 +116,16 @@ fun EnglishKeyboard(
                 flush()
                 onCommit(".")
             },
+            onSlash = {
+                flush()
+                onCommit("/")
+            },
             // Space commits candidate 0 — the literal text normally, the autocorrect when the buffer
-            // is a stuck typo (see PinyinDictionary.englishCandidates); empty buffer just types a space.
-            onSpace = { if (buffer.isNotEmpty()) commitWord(candidates.firstOrNull() ?: buffer) else onCommit(" ") },
+            // is a stuck typo (see PinyinDictionary.englishCandidates) — then types the space itself.
+            onSpace = {
+                if (buffer.isNotEmpty()) commitWord(candidates.firstOrNull() ?: buffer)
+                onCommit(" ")
+            },
             onBackspace = { if (buffer.isNotEmpty()) buffer = buffer.dropLast(1) else onBackspace() },
             onBackspaceLong = { if (buffer.isNotEmpty()) buffer = "" else onDeleteLine() },
             onEnter = { if (buffer.isNotEmpty()) flush() else onEnter() },
@@ -152,6 +159,7 @@ private fun FunctionRow(
     shift: ShiftState,
     onShift: () -> Unit,
     onPeriod: () -> Unit,
+    onSlash: () -> Unit,
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
@@ -179,21 +187,25 @@ private fun FunctionRow(
                 }
             Text(text = if (shift == ShiftState.LOCKED) "⇪" else "⇧", fontSize = 18.sp, color = color)
         }
-        EmojiKey(onEmoji = onEmoji, onPunctuationPanel = onPunctuationPanel)
-        KeyCap(onClick = onSpace, weight = 3f, height = 52.dp, tone = KeyTone.ACTION) {
+        SymbolKey(onPunctuationPanel = onPunctuationPanel, weight = 1f)
+        EmojiKey(onEmoji = onEmoji, weight = 1f)
+        KeyCap(onClick = onSpace, weight = 2.4f, height = 52.dp, tone = KeyTone.ACTION) {
             Text(text = "space", fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimary)
+        }
+        KeyCap(onClick = onSlash, height = 52.dp) {
+            Text(text = "/", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         KeyCap(onClick = onPeriod, height = 52.dp) {
             Text(text = ".", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
         }
-        KeyCap(onClick = onEnter, weight = 1.4f, height = 52.dp, tone = KeyTone.ACTION) {
+        KeyCap(onClick = onEnter, weight = 1.3f, height = 52.dp, tone = KeyTone.ACTION) {
             Text(text = "⏎", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
         LongPressKey(
             onClick = onBackspace,
             onLongClick = onBackspaceLong,
             filled = true,
-            modifier = Modifier.weight(1.4f),
+            modifier = Modifier.weight(1.3f),
         ) {
             Text(text = "⌫", fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimary)
         }

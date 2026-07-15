@@ -102,7 +102,8 @@ private fun FunctionRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        EmojiKey(onEmoji = onEmoji, onPunctuationPanel = onPunctuationPanel, weight = 1.0f)
+        EmojiKey(onEmoji = onEmoji, weight = 1.0f)
+        SymbolKey(onPunctuationPanel = onPunctuationPanel, weight = 1.0f)
         PunctuationKey(primary = "，", secondary = "？", onPunctuation = onPunctuation, modifier = Modifier.weight(1.0f))
         KeyCap(onClick = onSpace, weight = 2.0f, height = 52.dp, tone = KeyTone.ACTION) {
             Text(text = "空格", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary)

@@ -167,7 +167,8 @@ private fun VoiceActionRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        EmojiKey(onEmoji = onEmoji, onPunctuationPanel = onPunctuationPanel, weight = 1.2f)
+        EmojiKey(onEmoji = onEmoji, weight = 1.2f)
+        SymbolKey(onPunctuationPanel = onPunctuationPanel, weight = 1.2f)
         Button(onClick = onEnter, modifier = Modifier.weight(2f).height(48.dp)) {
             Text(text = "換行", fontSize = 16.sp)
         }
