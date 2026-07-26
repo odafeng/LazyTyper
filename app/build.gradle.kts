@@ -97,6 +97,9 @@ dependencies {
     // On-device GenAI (Gemini Nano via AICore) for free/offline text cleanup.
     implementation(libs.mlkit.genai.rewriting)
     implementation(libs.mlkit.genai.proofreading)
+    // On-device handwriting recognition (Traditional Chinese), for typing characters whose reading
+    // is unknown. Same ML Kit family; model downloaded on first use, offline thereafter.
+    implementation(libs.mlkit.digital.ink)
     // .await() bridge for the GenAI ListenableFuture-based APIs.
     implementation(libs.kotlinx.coroutines.guava)
 

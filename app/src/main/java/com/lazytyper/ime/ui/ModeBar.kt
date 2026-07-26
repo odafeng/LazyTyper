@@ -1,7 +1,9 @@
 package com.lazytyper.ime.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +29,8 @@ import androidx.compose.ui.unit.sp
  * The Chinese segment's label is 拼 or 注 depending on which sub-mode is active. Tapping
  * it when a Chinese mode is ALREADY active flips 拼音 ⇄ 注音 (per the user: "在拼音的拼字
  * 上面點一下就可以切換"); tapping it from another mode resumes [chineseMode], the last-used
- * Chinese sub-mode. The current segment is highlighted.
+ * Chinese sub-mode. Long-pressing it opens handwriting input ([onOpenHandwriting]), for a
+ * character whose reading is unknown. The current segment is highlighted.
  */
 @Composable
 fun ModeBar(
@@ -38,6 +41,7 @@ fun ModeBar(
     onOpenSettings: () -> Unit,
     onOpenClipboard: () -> Unit,
     onCollapse: () -> Unit,
+    onOpenHandwriting: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -92,6 +96,7 @@ fun ModeBar(
                         },
                     )
                 },
+                onLongClick = onOpenHandwriting,
             )
         }
     }
@@ -117,11 +122,13 @@ private fun BarIcon(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Segment(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Text(
         text = label,
@@ -141,7 +148,7 @@ private fun Segment(
                     } else {
                         MaterialTheme.colorScheme.surface
                     },
-                ).clickable(onClick = onClick)
+                ).combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 16.dp, vertical = 6.dp),
     )
 }

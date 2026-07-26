@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import com.lazytyper.ime.emoji.EmojiKeywords
 import com.lazytyper.ime.engine.ImeEngine
+import com.lazytyper.ime.handwriting.HandwritingRecognizer
 import com.lazytyper.ime.keymap.BopomofoPinyin
 import com.lazytyper.ime.punctuation.PunctuationWidth
 import com.lazytyper.ime.voice.VoiceUiState
@@ -39,6 +40,7 @@ fun KeyboardScreen(
     onSwitchKeyboard: () -> Unit,
     onOpenSettings: () -> Unit,
     onCollapse: () -> Unit,
+    recognizer: HandwritingRecognizer,
     voiceState: VoiceUiState,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
@@ -75,6 +77,7 @@ fun KeyboardScreen(
                 onOpenSettings = onOpenSettings,
                 onOpenClipboard = { overlay = Overlay.CLIPBOARD },
                 onCollapse = onCollapse,
+                onOpenHandwriting = { overlay = Overlay.HANDWRITING },
             )
             when (overlay) {
                 Overlay.NONE ->
@@ -122,6 +125,17 @@ fun KeyboardScreen(
                         items = history,
                         onPaste = onCommit,
                         onClear = onClearHistory,
+                        onBackspace = onBackspace,
+                        onDeleteLine = onDeleteLine,
+                        onEnter = onEnter,
+                        onClose = { overlay = Overlay.NONE },
+                    )
+                }
+                Overlay.HANDWRITING -> {
+                    OverlayHeader(title = "手寫")
+                    HandwritingPanel(
+                        recognizer = recognizer,
+                        onCommit = onCommit,
                         onBackspace = onBackspace,
                         onDeleteLine = onDeleteLine,
                         onEnter = onEnter,

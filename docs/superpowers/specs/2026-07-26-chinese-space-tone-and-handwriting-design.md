@@ -140,7 +140,7 @@ onSpace = {
 
 - `gradle/libs.versions.toml`：新增
   `mlkit-digital-ink = { group = "com.google.mlkit", name = "digital-ink-recognition", version = "18.1.0" }`
-  （版本於實作時以 context7 / Maven 最終確認；此 API 為 standalone，不需 Google Play Services 底座，與現有 `mlkit-genai-*` 同家族。）
+  （**定案 18.1.0**：19.0.0 把公開類別重新打包到 `com.google.mlkit.vision.digitalink.recognition.*`，18.1.0 維持文件/教學一致的 `com.google.mlkit.vision.digitalink.*`。此 API 為 standalone，不需 Google Play Services 底座，與現有 `mlkit-genai-*` 同家族。）
 - `app/build.gradle.kts`：`implementation(libs.mlkit.digital.ink)`。
 
 ### B 的資料流
@@ -181,7 +181,11 @@ ML Kit Digital Ink 需 Android runtime + 模型，**無法純 JVM 單元測**。
 - `gradle/libs.versions.toml`、`app/build.gradle.kts`（依賴）
 - 測試：`handwriting/` 純邏輯單元測
 
-## 開啟的實作待確認項（非阻塞）
+## 實作定案紀錄
 
-- ML Kit digital-ink 最終版本號與繁中模型 identifier 名稱（實作時查證）。
-- 手寫辨識 debounce 時間微調（預設 500ms，實機再調）。
+- ML Kit digital-ink 版本：**18.1.0**（見上，套件路徑理由）。
+- 繁中模型 identifier：優先 `zh-Hani-TW`（Han, Taiwan），fallback `zh-Hani`（Han Traditional）、`zh-Hani-HK`；取第一個 `fromLanguageTag` 可解析者。
+- GMS `Task` 以自寫 `suspendCancellableCoroutine` 版 `.await()` 橋接，不新增 `kotlinx-coroutines-play-services`。
+- 手寫筆跡省略時間戳（`Ink.Point.create(x, y)`，ML Kit 官方支援、準確度不受影響）。
+- 辨識 debounce：**600ms**（`RECOGNIZE_DEBOUNCE_MS`，實機可再調）。
+- recognizer 建構便宜、模型下載延後到面板首次開啟時 `prepare()`，未用手寫者零成本。

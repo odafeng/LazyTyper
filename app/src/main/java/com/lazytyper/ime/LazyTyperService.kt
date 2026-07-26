@@ -25,6 +25,7 @@ import com.lazytyper.ime.engine.ClipboardHistory
 import com.lazytyper.ime.engine.EngineFactory
 import com.lazytyper.ime.engine.ImeEngine
 import com.lazytyper.ime.engine.SimplifiedToTraditional
+import com.lazytyper.ime.handwriting.MlKitHandwritingRecognizer
 import com.lazytyper.ime.learn.SeedLearning
 import com.lazytyper.ime.ui.KeyboardScreen
 import com.lazytyper.ime.ui.theme.AccentTheme
@@ -72,6 +73,11 @@ class LazyTyperService :
             }
     private val appConfig by lazy { AppConfig(this) }
     private val clipboardHistory by lazy { ClipboardHistory(this) }
+
+    // On-device handwriting recogniser (ML Kit Digital Ink). Cheap to construct — it only resolves and
+    // downloads the model when the user first opens the handwriting panel (prepare()), so keyboards
+    // that never use it pay nothing. Released in onDestroy.
+    private val handwritingRecognizer = MlKitHandwritingRecognizer()
 
     // One shared OkHttp client so the TCP+TLS connection to the backend is kept alive (pooled)
     // across utterances — every voice commit reuses it instead of paying a fresh handshake to the
@@ -162,6 +168,7 @@ class LazyTyperService :
                         onSwitchKeyboard = ::showKeyboardPicker,
                         onOpenSettings = ::openSettings,
                         onCollapse = { requestHideSelf(0) },
+                        recognizer = handwritingRecognizer,
                         voiceState = voiceState,
                         onStartListening = ::startListening,
                         onStopListening = { whisperInput.stop() },
@@ -354,6 +361,7 @@ class LazyTyperService :
 
     override fun onDestroy() {
         whisperInput.release()
+        handwritingRecognizer.close()
         imeScope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
