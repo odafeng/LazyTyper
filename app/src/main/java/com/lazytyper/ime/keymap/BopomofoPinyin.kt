@@ -17,9 +17,9 @@ package com.lazytyper.ime.keymap
  *  - ü handling: j/q/x + ü → u (ㄐㄩ→ju), and n/l + ü → u (ㄋㄩ→nu, ㄌㄩㄝ→lue) to match
  *    the dictionary's keying.
  *
- * Tone marks (ˊˇˋ˙) and the implicit first tone carry no spelling but FINALISE the
- * current syllable. [bufferToPinyin] converts a whole Bopomofo buffer (symbols plus tone
- * marks / spaces as delimiters) into the concatenated toneless pinyin string.
+ * Tone marks (一聲 ˉ plus ˊˇˋ˙) carry no spelling but FINALISE the current syllable.
+ * [bufferToPinyin] converts a whole Bopomofo buffer (symbols plus tone marks / spaces as
+ * delimiters) into the concatenated toneless pinyin string.
  */
 object BopomofoPinyin {
     /** The 37 Bopomofo symbols, in standard order: 21 initials, 3 medials, 13 finals. */
@@ -27,8 +27,8 @@ object BopomofoPinyin {
     val medials = "ㄧㄨㄩ".toList()
     val finals = "ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ".toList()
 
-    /** All four tone marks plus the implicit first tone (space). All act as delimiters. */
-    val tones = "ˊˇˋ˙".toList()
+    /** All five tone marks (一聲 ˉ plus ˊˇˋ˙). All act as syllable delimiters, as does ' '. */
+    val tones = "ˉˊˇˋ˙".toList()
 
     private val initialMap =
         mapOf(

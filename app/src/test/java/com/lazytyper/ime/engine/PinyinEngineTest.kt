@@ -107,6 +107,51 @@ class PinyinEngineTest {
         assertTrue("tv stays selectable", tv.candidates.contains("tv"))
     }
 
+    @Test
+    fun `pushSeparator inserts a hard syllable boundary into the pre-edit`() {
+        val engine = newEngine()
+        type(engine, "xi")
+        engine.pushSeparator()
+        type(engine, "an")
+        assertEquals("xi'an", engine.composing)
+    }
+
+    @Test
+    fun `separator is ignored on an empty buffer and never doubles`() {
+        val engine = newEngine()
+        engine.pushSeparator()
+        assertEquals("", engine.composing) // no leading separator
+        type(engine, "xi")
+        engine.pushSeparator()
+        engine.pushSeparator()
+        assertEquals("xi'", engine.composing) // single boundary, not xi''
+    }
+
+    @Test
+    fun `separator locks earlier syllables so every candidate keeps that prefix`() {
+        val engine = newEngine()
+        type(engine, "xi")
+        engine.pushSeparator()
+        type(engine, "an")
+        val cands = engine.candidates
+        assertTrue("expected candidates for xi'an", cands.isNotEmpty())
+        // The "xi" segment is locked to its single best decode, so all candidates share that leading char.
+        assertEquals(1, cands.map { it.first() }.distinct().size)
+    }
+
+    @Test
+    fun `selecting a separated candidate commits the prefixed string and clears the buffer`() {
+        val engine = newEngine()
+        type(engine, "xi")
+        engine.pushSeparator()
+        type(engine, "an")
+        val committed = engine.selectCandidate(0)
+        // locked "xi" (1 hanzi) + best of "an" (1 hanzi) = 2 chars, no raw latin.
+        assertEquals(2, committed.length)
+        assertFalse("raw latin leaked: $committed", committed.any { it in 'a'..'z' })
+        assertEquals("", engine.composing)
+    }
+
     private fun decodeTop(text: String): String {
         val engine = newEngine()
         type(engine, text)

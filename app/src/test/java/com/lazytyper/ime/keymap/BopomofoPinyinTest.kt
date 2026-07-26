@@ -72,4 +72,12 @@ class BopomofoPinyinTest {
         assertEquals(true, BopomofoPinyin.isSymbol('ㄅ'))
         assertEquals(true, BopomofoPinyin.isTone('ˇ'))
     }
+
+    @Test
+    fun `first tone macron is a delimiting tone`() {
+        // 空格 = 一聲 appends ˉ; it must classify as a tone and delimit syllables like the others.
+        assertEquals(true, BopomofoPinyin.isTone('ˉ'))
+        assertEquals("zhongwen", pinyin("ㄓㄨㄥˉㄨㄣˊ"))
+        assertEquals("nihao", pinyin("ㄋㄧˉㄏㄠˇ"))
+    }
 }

@@ -19,6 +19,13 @@ interface ImeEngine {
     /** Feed one latin letter from the QWERTY layout (e.g. 'n' for the start of "ni"). */
     fun pushKey(asciiKey: Char)
 
+    /**
+     * Insert an explicit syllable boundary into the pre-edit (the pinyin ' ' separator), so the
+     * engine treats it as a hard split when decoding (xi'an → 西安, not 西按/現…). No-op for engines
+     * that decode without an explicit boundary.
+     */
+    fun pushSeparator() {}
+
     /** Remove the last letter from the pre-edit. */
     fun backspace()
 

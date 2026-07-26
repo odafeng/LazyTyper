@@ -35,16 +35,40 @@ class PinyinEngine(
         get() {
             if (buffer.isEmpty()) return emptyList()
             val raw = buffer.toString()
-            // Decode with 'v' read as the ü-substitute after l/n/j/q/x (lv→綠, nv→女), but ALSO keep
-            // the literal raw text (lv, tv…) reachable as a candidate so a real "lv" can be committed.
-            val normalized = normalizeUmlaut(raw)
-            val decoded = dict.decodeCandidates(normalized, prevContext = contextKey(lastCommitted))
-            return if (normalized != raw) (decoded + raw).distinct() else decoded
+            return if (SEPARATOR in raw) separatedCandidates(raw) else wholeCandidates(raw)
         }
+
+    /**
+     * Whole-buffer candidates: decode with 'v' read as the ü-substitute after l/n/j/q/x (lv→綠,
+     * nv→女), but ALSO keep the literal raw text (lv, tv…) reachable so a real "lv" can be committed.
+     */
+    private fun wholeCandidates(raw: String): List<String> {
+        val normalized = normalizeUmlaut(raw)
+        val decoded = dict.decodeCandidates(normalized, prevContext = contextKey(lastCommitted))
+        return if (normalized != raw) (decoded + raw).distinct() else decoded
+    }
+
+    /**
+     * Buffer carrying explicit syllable boundaries (from [pushSeparator]): lock every segment but the
+     * last to its best whole decode, then offer the LAST segment's full candidate list, each prefixed
+     * with the locked text. The user's separator becomes a hard split (xi'an → 西安) while the last
+     * syllable can still be steered from the bar (西按, 西岸…); selecting picks the prefixed string.
+     */
+    private fun separatedCandidates(raw: String): List<String> {
+        val segments = raw.split(SEPARATOR).filter { it.isNotEmpty() }
+        if (segments.isEmpty()) return emptyList()
+        val prefix = segments.dropLast(1).joinToString("") { dict.decode(normalizeUmlaut(it)) }
+        return wholeCandidates(segments.last()).map { prefix + it }.distinct()
+    }
 
     override fun pushKey(asciiKey: Char) {
         // Buffer keeps exactly what was typed (including 'v'); the ü reading is applied at decode time.
         if (asciiKey in 'a'..'z') buffer.append(asciiKey)
+    }
+
+    override fun pushSeparator() {
+        // A hard syllable boundary, only between real syllables — never leading or doubled.
+        if (buffer.isNotEmpty() && buffer.last() != SEPARATOR) buffer.append(SEPARATOR)
     }
 
     /** 'v' → 'u' only when it directly follows an ü-taking initial (l/n/j/q/x); elsewhere left literal. */
@@ -96,6 +120,8 @@ class PinyinEngine(
     }
 
     private companion object {
+        const val SEPARATOR = '\'' // explicit syllable boundary inserted by 空格 in pinyin mode
+
         // Initials whose ü is commonly typed as 'v' (Sogou habit): l/n/j/q/x. Only here does 'v'→'u'.
         val U_INITIALS = setOf('l', 'n', 'j', 'q', 'x')
         const val MAX_RANK_WEIGHT = 6 // cap the wrong-guess learning boost so one pick can't dominate

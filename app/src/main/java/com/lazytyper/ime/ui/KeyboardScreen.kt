@@ -280,11 +280,12 @@ private fun PinyinPanel(
                 tick++
             },
             onSpace = {
-                if (engine.candidates.isNotEmpty()) {
-                    val text = engine.selectCandidate(0)
-                    if (text.isNotEmpty()) onCommit(text)
-                } else {
+                // 空格 = 斷字 (syllable boundary), never commit: insert a hard split so xi'an → 西安.
+                // Committing is by tapping a candidate or Enter. An empty buffer inserts a literal space.
+                if (engine.composing.isEmpty()) {
                     onCommit(" ")
+                } else {
+                    engine.pushSeparator()
                 }
                 tick++
             },
@@ -405,12 +406,15 @@ private fun ZhuyinPanel(
                 tick++
             },
             onSpace = {
-                if (engine.candidates.isNotEmpty()) {
-                    val text = engine.selectCandidate(0)
-                    if (text.isNotEmpty()) onCommit(text)
-                    bopomofo = ""
-                } else {
-                    onCommit(" ")
+                // 空格 = 一聲 (陰平): finalise the current syllable with a first-tone mark ˉ, never
+                // commit. Committing is by tapping a candidate or Enter. An empty buffer still inserts
+                // a literal space; a trailing tone/mark is ignored so space never doubles it.
+                when {
+                    bopomofo.isEmpty() -> onCommit(" ")
+                    BopomofoPinyin.isSymbol(bopomofo.last()) -> {
+                        bopomofo += 'ˉ'
+                        syncEngine()
+                    }
                 }
                 tick++
             },
