@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.mlkit.vision.digitalink.Ink
+import com.google.mlkit.vision.digitalink.recognition.Ink
 import com.lazytyper.ime.handwriting.HandwritingRecognizer
 import com.lazytyper.ime.handwriting.ModelState
 import kotlinx.coroutines.Job

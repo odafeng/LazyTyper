@@ -139,8 +139,11 @@ onSpace = {
 ### 依賴
 
 - `gradle/libs.versions.toml`：新增
-  `mlkit-digital-ink = { group = "com.google.mlkit", name = "digital-ink-recognition", version = "18.1.0" }`
-  （**定案 18.1.0**：19.0.0 把公開類別重新打包到 `com.google.mlkit.vision.digitalink.recognition.*`，18.1.0 維持文件/教學一致的 `com.google.mlkit.vision.digitalink.*`。此 API 為 standalone，不需 Google Play Services 底座，與現有 `mlkit-genai-*` 同家族。）
+  `mlkit-digital-ink = { group = "com.google.mlkit", name = "digital-ink-recognition", version = "19.0.0" }`
+  （**定案 19.0.0**：Android 15 的 16 KB ELF 對齊要求——18.1.0 的 `libdigitalink.so` LOAD 對齊只有
+  `0x1000`（4 KB）會被相容性檢查擋下，19.0.0 是 `0x4000`（16 KB）。代價是 19.0.0 把公開類別重新打包到
+  `com.google.mlkit.vision.digitalink.recognition.*`（`RecognitionResult`/`RecognitionCandidate` 則在
+  `…digitalink.common.*`）。此 API 為 standalone，不需 Google Play Services 底座，與 `mlkit-genai-*` 同家族。）
 - `app/build.gradle.kts`：`implementation(libs.mlkit.digital.ink)`。
 
 ### B 的資料流
@@ -183,7 +186,7 @@ ML Kit Digital Ink 需 Android runtime + 模型，**無法純 JVM 單元測**。
 
 ## 實作定案紀錄
 
-- ML Kit digital-ink 版本：**18.1.0**（見上，套件路徑理由）。
+- ML Kit digital-ink 版本：**19.0.0**（見上，16 KB ELF 對齊理由；import 走 `…digitalink.recognition.*`）。
 - 繁中模型 identifier：優先 `zh-Hani-TW`（Han, Taiwan），fallback `zh-Hani`（Han Traditional）、`zh-Hani-HK`；取第一個 `fromLanguageTag` 可解析者。
 - GMS `Task` 以自寫 `suspendCancellableCoroutine` 版 `.await()` 橋接，不新增 `kotlinx-coroutines-play-services`。
 - 手寫筆跡省略時間戳（`Ink.Point.create(x, y)`，ML Kit 官方支援、準確度不受影響）。

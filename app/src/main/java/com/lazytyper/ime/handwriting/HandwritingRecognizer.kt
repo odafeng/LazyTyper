@@ -1,6 +1,6 @@
 package com.lazytyper.ime.handwriting
 
-import com.google.mlkit.vision.digitalink.Ink
+import com.google.mlkit.vision.digitalink.recognition.Ink
 import kotlinx.coroutines.flow.StateFlow
 
 /** Readiness of the on-device handwriting model. */
