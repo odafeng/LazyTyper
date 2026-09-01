@@ -35,10 +35,9 @@ import com.lazytyper.ime.punctuation.PunctuationWidth
  * of the grid shown; tapping a mark commits it via [onCommit] and the panel stays open.
  * Styling mirrors the [EmojiPanel].
  *
- * [defaultWidth] is the width the panel opens at — EN mode passes 半形 (HALF) so direct English
- * typing gets ASCII punctuation by default, Chinese modes keep 全形 (FULL). It re-applies whenever
- * the effective default changes (e.g. switching mode while the panel is open), and the user can
- * still flip the toggle by hand within the session.
+ * The panel always opens at 半形 (HALF) — in every mode, Chinese included — because ASCII
+ * punctuation is what the user wants by default; 全形 is one tap away on the toggle, and the
+ * choice holds for as long as the panel stays open.
  */
 @Composable
 fun PunctuationPanel(
@@ -48,9 +47,8 @@ fun PunctuationPanel(
     onEnter: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    defaultWidth: PunctuationWidth = PunctuationWidth.FULL,
 ) {
-    var width by remember(defaultWidth) { mutableStateOf(defaultWidth) }
+    var width by remember { mutableStateOf(PunctuationWidth.HALF) }
     val glyphs = PunctuationData.glyphsFor(width)
 
     Column(modifier = modifier.fillMaxWidth()) {

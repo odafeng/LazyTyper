@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,6 +121,10 @@ fun EnglishKeyboard(
                 flush()
                 onCommit("/")
             },
+            onColon = {
+                flush()
+                onCommit(":")
+            },
             // Space commits candidate 0 — the literal text normally, the autocorrect when the buffer
             // is a stuck typo (see PinyinDictionary.englishCandidates) — then types the space itself.
             onSpace = {
@@ -160,6 +165,7 @@ private fun FunctionRow(
     onShift: () -> Unit,
     onPeriod: () -> Unit,
     onSlash: () -> Unit,
+    onColon: () -> Unit,
     onSpace: () -> Unit,
     onBackspace: () -> Unit,
     onBackspaceLong: () -> Unit,
@@ -192,8 +198,15 @@ private fun FunctionRow(
         KeyCap(onClick = onSpace, weight = 2.4f, height = 52.dp, tone = KeyTone.ACTION) {
             Text(text = "space", fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimary)
         }
-        KeyCap(onClick = onSlash, height = 52.dp) {
+        // Tap 「/」, long-press 「:」 — the colon has no key of its own but URLs and times need it.
+        LongPressKey(onClick = onSlash, onLongClick = onColon, modifier = Modifier.weight(1f)) {
             Text(text = "/", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = ":",
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 3.dp),
+            )
         }
         KeyCap(onClick = onPeriod, height = 52.dp) {
             Text(text = ".", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
