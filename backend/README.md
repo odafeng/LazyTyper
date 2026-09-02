@@ -20,8 +20,8 @@ Both require header `Authorization: Bearer <APP_TOKEN>`.
 | `ANTHROPIC_API_KEY` | ✅ | 你的 Anthropic API key(console.anthropic.com) |
 | `APP_TOKEN` | ✅ | 自訂一段隨機字串;App 與後端共用,防止被別人亂用 |
 | `ANTHROPIC_MODEL` | ⬜ | 預設 `claude-haiku-4-5`(便宜、快)。要更高品質可設 `claude-opus-4-8` |
-| `STT_ENGINE` | ⬜ | 語音辨識引擎:`groq`(預設,Whisper) 或 `gemini`(Gemini 3.5 Transcribe) |
-| `GEMINI_API_KEY` | 用 gemini 時 | Google AI Studio 的 API key |
+| `STT_ENGINE` | ⬜ | 語音辨識引擎:`groq`(預設,Whisper) 或 `gemini`(Gemini 3.5 Transcribe)。不分大小寫 |
+| `GEMINI_API_KEY` 或 `GOOGLE_API_KEY` | 用 gemini 時 | Google AI Studio 的 API key(兩個名字都吃) |
 | `GEMINI_STT_MODEL` | ⬜ | 預設 `gemini-3-5-transcribe`;model id 不對時改這個 |
 | `GEMINI_STT_MODE` | ⬜ | `VERBATIM`(預設,清理交給 Claude) 或 `SMART`(模型自己去贅字+格式化) |
 | `STT_LANGUAGES` | ⬜ | BCP-47 提示,逗號分隔(如 `zh-TW,en-US`)。留空=自動偵測(預設) |

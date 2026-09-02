@@ -8,7 +8,9 @@ import { transcribe as groqTranscribe } from "./groq";
 export type SttEngine = "groq" | "gemini";
 
 export function sttEngine(): SttEngine {
-  return process.env.STT_ENGINE === "gemini" ? "gemini" : "groq";
+  // Case- and whitespace-insensitive: STT_ENGINE=GEMINI typed into a dashboard field must not
+  // silently fall through to Groq.
+  return (process.env.STT_ENGINE || "").trim().toLowerCase() === "gemini" ? "gemini" : "groq";
 }
 
 /** Extra phrases to bias recognition toward, from STT_VOCABULARY (comma or newline separated). */

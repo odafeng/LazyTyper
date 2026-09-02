@@ -37,8 +37,11 @@ function normalizeMime(mime: string): string {
  * so /api/voice's existing fallback (return the raw transcript) still applies.
  */
 export async function transcribe(audio: Buffer, mime: string, vocabulary: string[] = []): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("GEMINI_API_KEY not set");
+  // Both names are accepted: GOOGLE_API_KEY is what Google's own SDKs and docs use, GEMINI_API_KEY
+  // is the other name people reach for. Requiring one exact spelling only buys a silent fallback
+  // to the raw transcript, which is the failure mode that already cost this project a day.
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY / GOOGLE_API_KEY not set");
 
   // Imported lazily so the Groq path pays nothing for this dependency at cold start — the warm-up
   // ping exists precisely because cold starts are visible to the user.
