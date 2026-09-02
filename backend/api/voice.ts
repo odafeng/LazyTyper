@@ -70,6 +70,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(200).json({ text: toTraditional(raw), raw });
     }
   } catch (e) {
+    // Transcription itself failed (the refine failure is caught above and still returns text).
+    // Log it: a bare 500 tells the phone "語音辨識發生錯誤" and tells us nothing at all.
+    console.error("[voice] transcription failed:", e instanceof Error ? e.stack || e.message : e);
     res.status(500).json({ error: e instanceof Error ? e.message : "error" });
   }
 }

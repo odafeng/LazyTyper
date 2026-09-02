@@ -45,8 +45,16 @@ export function vocabularyFor(style: string): string[] {
  */
 export async function transcribeAudio(audio: Buffer, mime: string, style: string): Promise<string> {
   if (sttEngine() === "gemini") {
-    const { transcribe } = await import("./gemini");
-    return transcribe(audio, mime, vocabularyFor(style));
+    try {
+      const { transcribe } = await import("./gemini");
+      return await transcribe(audio, mime, vocabularyFor(style));
+    } catch (e) {
+      // Gemini is the experimental engine; Whisper is the one that has been carrying this keyboard
+      // for months. A failure here must not cost the user their sentence, so fall back — but say so
+      // loudly, because an unexplained fallback is how the last outage stayed invisible for a day.
+      console.error("[stt] gemini failed, falling back to groq:", e instanceof Error ? e.message : e);
+      return groqTranscribe(audio, mime);
+    }
   }
   return groqTranscribe(audio, mime);
 }
