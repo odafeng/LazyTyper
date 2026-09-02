@@ -53,6 +53,12 @@ export async function transcribeAudio(audio: Buffer, mime: string, style: string
       // for months. A failure here must not cost the user their sentence, so fall back — but say so
       // loudly, because an unexplained fallback is how the last outage stayed invisible for a day.
       console.error("[stt] gemini failed, falling back to groq:", e instanceof Error ? e.message : e);
+      // A 404 here means either a wrong model id or a model that does not serve generateContent.
+      // Ask the API which is which rather than burning a redeploy per guess.
+      if (String(e).includes("404") || String(e).includes("NOT_FOUND")) {
+        const { logTranscribeModels } = await import("./gemini");
+        await logTranscribeModels();
+      }
       return groqTranscribe(audio, mime);
     }
   }

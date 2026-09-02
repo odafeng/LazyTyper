@@ -67,3 +67,33 @@ export async function transcribe(audio: Buffer, mime: string, vocabulary: string
 // Google's documented ceiling; they note smaller focused lists work better, so this is a hard cap,
 // not a target.
 const MAX_VOCABULARY = 1000;
+
+/**
+ * Ask the API which transcription models this key can actually reach, and what each one supports.
+ *
+ * The 404 for a bad model reads "not found for API version v1beta, OR is not supported for
+ * generateContent" — one message for two very different causes (wrong id vs. wrong API surface),
+ * and the error itself tells you to call ListModels. So call it, instead of guessing ids one
+ * redeploy at a time. `supportedActions` is what separates the two: a model that is listed but
+ * lacks generateContent needs a different call, not a different name.
+ *
+ * Never throws: this runs on a path that has already failed, and must not make it worse.
+ */
+export async function logTranscribeModels(): Promise<void> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (!apiKey) return;
+    const { GoogleGenAI } = await import("@google/genai");
+    const ai = new GoogleGenAI({ apiKey });
+    const found: string[] = [];
+    for await (const m of await ai.models.list()) {
+      const name = m.name ?? "";
+      if (name.includes("transcribe") || name.includes("audio")) {
+        found.push(`${name} [${(m.supportedActions ?? []).join(",") || "no supportedActions"}]`);
+      }
+    }
+    console.log(`[gemini] models matching transcribe/audio: ${found.length ? found.join(" | ") : "NONE"}`);
+  } catch (e) {
+    console.error("[gemini] ListModels failed:", e instanceof Error ? e.message : e);
+  }
+}
