@@ -6,18 +6,18 @@ import { safeRefine } from "../lib/sanitize";
 import { toTraditional } from "../lib/zh";
 
 /**
- * Voice endpoint: base64 audio in -> Groq Whisper transcription -> Claude cleanup -> text out.
+ * Voice endpoint: base64 audio in -> STT (Whisper or Gemini) -> Claude cleanup -> text out.
  * Doing both steps server-side keeps it to a single round trip from the keyboard. The optional
  * context (text before the cursor) and style (the user's style profile) personalise the cleanup
  * exactly like /api/refine does; style falls back to the server-side USER_STYLE env var.
  *
  * Body: { "audio": "<base64>", "mime": "audio/mp4", "context"?: string, "style"?: string }
- * Resp: { "text": "<cleaned>", "raw": "<whisper transcript>" }
+ * Resp: { "text": "<cleaned>", "raw": "<transcript>" }
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Warm-up ping: the app GETs this when dictation starts so the function (and the TLS
   // connection) is already hot by the time the latency-sensitive audio upload arrives.
-  // Returns immediately, no Groq/Claude call.
+  // Returns immediately, no STT/Claude call.
   if (req.method === "GET") {
     res.status(200).json({ ok: true });
     return;
