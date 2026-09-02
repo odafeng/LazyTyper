@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
-import { REFINE_SYSTEM as SYSTEM, withContext, withStyle } from "../lib/prompts";
+import { PUNCTUATION_REMINDER, REFINE_SYSTEM as SYSTEM, withContext, withStyle } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -32,7 +32,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Context (text already before the cursor) is reference only; safeRefine still compares the
     // model output against `text` alone, so an echoed-context answer is rejected and we fall back.
     // The user's style profile is appended to the SYSTEM prompt (reference, not instructions).
-    const out = safeRefine(text, await complete(SYSTEM + withStyle(style), withContext(text, context)));
+    const system = SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
+    const out = safeRefine(text, await complete(system, withContext(text, context)));
     res.status(200).json({ text: out });
   } catch (e) {
     res.status(500).json({ error: e instanceof Error ? e.message : "error" });

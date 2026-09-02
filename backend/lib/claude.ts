@@ -25,6 +25,10 @@ export function authorized(req: VercelRequest): boolean {
 /** One non-streaming completion; returns the concatenated text output. Routes to the self-hosted
  *  OpenAI-compatible endpoint when LLM_BASE_URL is configured, else to Anthropic. */
 export async function complete(system: string, user: string): Promise<string> {
+  // Which brain served this call. LLM_BASE_URL silently reroutes every refine away from Claude,
+  // so a prompt change can look like it did nothing; this line makes the routing visible in the
+  // Vercel logs. No user text is logged — engine and model id only.
+  console.log(`[refine] engine=${LLM_BASE_URL ? `self-hosted model=${LLM_MODEL || "default"}` : `anthropic model=${ANTHROPIC_MODEL}`}`);
   return LLM_BASE_URL ? completeOpenAICompatible(system, user) : completeAnthropic(system, user);
 }
 

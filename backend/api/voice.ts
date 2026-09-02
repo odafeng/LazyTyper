@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
 import { transcribe } from "../lib/groq";
-import { REFINE_SYSTEM, withContext, withStyle } from "../lib/prompts";
+import { PUNCTUATION_REMINDER, REFINE_SYSTEM, withContext, withStyle } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
 import { toTraditional } from "../lib/zh";
 
@@ -50,12 +50,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const context = (req.body?.context ?? "").toString();
     const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
+    // Sizes only, never the text itself: a style profile is what most often overrides the
+    // punctuation rule, so knowing whether one was attached is half the diagnosis.
+    console.log(`[voice] style=${style.length}ch context=${context.length}ch raw=${raw.length}ch`);
     try {
-      const text = safeRefine(raw, await complete(REFINE_SYSTEM + withStyle(style), withContext(raw, context)));
+      const system = REFINE_SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
+      const text = safeRefine(raw, await complete(system, withContext(raw, context)));
       res.status(200).json({ text, raw });
-    } catch {
+    } catch (e) {
       // The transcript is worth more than the polish: if the LLM call fails, return the
-      // (Traditional) raw text instead of failing the whole utterance.
+      // (Traditional) raw text instead of failing the whole utterance. Log the reason —
+      // this fallback is silent from the outside (still HTTP 200, just unpolished text),
+      // so without a log line a broken key / model id looks exactly like a bad cleanup.
+      console.error("[voice] refine failed, returning raw:", e instanceof Error ? e.message : e);
       res.status(200).json({ text: toTraditional(raw), raw });
     }
   } catch (e) {
