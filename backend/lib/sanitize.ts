@@ -14,9 +14,9 @@ const STRIP = /[\s\p{P}\p{S}]/gu;
  * Guards: (1) empty output -> original; (2) output far longer than input -> original;
  * (3) more than half the output's characters never appeared in the input -> original.
  */
-export function safeRefine(rawInput: string, modelOutput: string): string {
-  const input = toTraditional(rawInput);
-  const output = toTraditional(modelOutput);
+export function safeRefine(rawInput: string, modelOutput: string, protect: string[] = []): string {
+  const input = toTraditional(rawInput, protect);
+  const output = toTraditional(modelOutput, protect);
   if (!output.trim()) return input;
   if (output.length > input.length * 2 + 20) return input;
 

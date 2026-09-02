@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
 import { PUNCTUATION_REMINDER, REFINE_SYSTEM as SYSTEM, withContext, withStyle } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
+import { vocabularyFor } from "../lib/vocabulary";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Warm-up ping: the app GETs this when dictation starts so the function is already hot by the
@@ -33,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // model output against `text` alone, so an echoed-context answer is rejected and we fall back.
     // The user's style profile is appended to the SYSTEM prompt (reference, not instructions).
     const system = SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
-    const out = safeRefine(text, await complete(system, withContext(text, context)));
+    const out = safeRefine(text, await complete(system, withContext(text, context)), vocabularyFor(style));
     res.status(200).json({ text: out });
   } catch (e) {
     res.status(500).json({ error: e instanceof Error ? e.message : "error" });

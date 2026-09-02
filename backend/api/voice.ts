@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
 import { sttEngine, transcribeAudio } from "../lib/stt";
+import { vocabularyFor } from "../lib/vocabulary";
 import { PUNCTUATION_REMINDER, REFINE_SYSTEM, withContext, withStyle } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
 import { toTraditional } from "../lib/zh";
@@ -40,6 +41,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Read before transcribing: the Gemini engine biases recognition with the names this profile
   // lists, so it has to be known up front rather than only at refine time.
   const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
+  // Names to keep intact through the Traditional conversion (see lib/zh.ts).
+  const protect = vocabularyFor(style);
   try {
     const raw = await transcribeAudio(Buffer.from(b64, "base64"), mime, style);
     if (!raw.trim()) {
@@ -59,7 +62,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
     try {
       const system = REFINE_SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
-      const text = safeRefine(raw, await complete(system, withContext(raw, context)));
+      const text = safeRefine(raw, await complete(system, withContext(raw, context)), protect);
       res.status(200).json({ text, raw });
     } catch (e) {
       // The transcript is worth more than the polish: if the LLM call fails, return the
@@ -67,7 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // this fallback is silent from the outside (still HTTP 200, just unpolished text),
       // so without a log line a broken key / model id looks exactly like a bad cleanup.
       console.error("[voice] refine failed, returning raw:", e instanceof Error ? e.message : e);
-      res.status(200).json({ text: toTraditional(raw), raw });
+      res.status(200).json({ text: toTraditional(raw, protect), raw });
     }
   } catch (e) {
     // Transcription itself failed (the refine failure is caught above and still returns text).
