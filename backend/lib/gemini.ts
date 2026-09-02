@@ -65,7 +65,20 @@ export async function transcribe(audio: Buffer, mime: string, vocabulary: string
       },
     },
   });
-  return (res.text || "").trim();
+
+  // The transcript is NOT in response.text. It arrives as non-text parts of type
+  // `audioTranscription` (Part.audioTranscription: Transcription, text inside), and response.text
+  // concatenates only the TEXT parts — which are empty here. Reading it that way returned "" and
+  // the endpoint then answered {text:"",raw:""}, so the keyboard committed nothing at all and the
+  // utterance vanished with no error anywhere. Read the parts; keep response.text as a fallback in
+  // case a future model version answers as plain text.
+  const parts = res.candidates?.[0]?.content?.parts ?? [];
+  const transcript = parts.map((p) => p.audioTranscription?.text ?? "").join("").trim();
+  const out = (transcript || res.text || "").trim();
+  // Empty here means the response shape changed again, not that the user was silent — throw so the
+  // caller falls back to Whisper instead of silently swallowing the sentence a second time.
+  if (!out) throw new Error(`gemini returned no transcript (parts=${parts.length})`);
+  return out;
 }
 
 // Google's documented ceiling; they note smaller focused lists work better, so this is a hard cap,
