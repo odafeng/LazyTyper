@@ -4,7 +4,6 @@
 // can be A/B'd on the real phone without shipping an APK, and so a bad result is one variable away
 // from being reverted.
 import { transcribe as groqTranscribe } from "./groq";
-import { vocabularyFor } from "./vocabulary";
 
 export type SttEngine = "groq" | "gemini";
 
@@ -18,11 +17,15 @@ export function sttEngine(): SttEngine {
  * Transcribe with the configured engine. Both engines throw on failure, so /api/voice's fallback
  * behaviour is identical either way.
  */
-export async function transcribeAudio(audio: Buffer, mime: string, style: string): Promise<string> {
+export async function transcribeAudio(
+  audio: Buffer,
+  mime: string,
+  vocabulary: string[],
+): Promise<string> {
   if (sttEngine() === "gemini") {
     try {
       const { transcribe } = await import("./gemini");
-      return await transcribe(audio, mime, vocabularyFor(style));
+      return await transcribe(audio, mime, vocabulary);
     } catch (e) {
       // Gemini is the experimental engine; Whisper is the one that has been carrying this keyboard
       // for months. A failure here must not cost the user their sentence, so fall back — but say so

@@ -25,7 +25,7 @@ Both require header `Authorization: Bearer <APP_TOKEN>`.
 | `GEMINI_STT_MODEL` | ⬜ | 預設 `gemini-3-5-transcribe`;model id 不對時改這個 |
 | `GEMINI_STT_MODE` | ⬜ | `VERBATIM`(預設,清理交給 Claude) 或 `SMART`(模型自己去贅字+格式化) |
 | `STT_LANGUAGES` | ⬜ | BCP-47 提示,逗號分隔(如 `zh-TW,en-US`)。留空=自動偵測(預設) |
-| `STT_VOCABULARY` | ⬜ | 額外的辨識偏置詞,逗號或頓號分隔;會與語氣側寫裡的人名合併 |
+| `STT_VOCABULARY` | ⬜ | 額外的辨識偏置詞,逗號或頓號分隔。App 會自動送出設定頁的自訂詞,這個變數是伺服器端的補充,三者合併 |
 
 ## Deploy
 

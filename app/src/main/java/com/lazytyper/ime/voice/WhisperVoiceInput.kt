@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -53,6 +54,7 @@ class WhisperVoiceInput(
     // The cursor-context + style profile riding along the next upload; set by start().
     private var contextBefore = ""
     private var style = ""
+    private var vocab: List<String> = emptyList()
 
     // Derived from the shared client (same connection pool) with longer limits: a multi-minute
     // dictation is a big upload, so the refine-sized timeouts would cut it off.
@@ -109,10 +111,12 @@ class WhisperVoiceInput(
     fun start(
         contextBefore: String = "",
         style: String = "",
+        vocab: List<String> = emptyList(),
     ) {
         if (recording) return
         this.contextBefore = contextBefore
         this.style = style
+        this.vocab = vocab
         if (!config.isConfigured) {
             onState(false, STATUS_NO_BACKEND)
             return
@@ -194,7 +198,7 @@ class WhisperVoiceInput(
     private suspend fun transcribe(file: File): VoiceResult =
         withContext(Dispatchers.IO) {
             val b64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-            val payload = buildPayload(b64, "audio/mp4", contextBefore, style)
+            val payload = buildPayload(b64, "audio/mp4", contextBefore, style, vocab)
             val request =
                 Request.Builder()
                     .url(config.backendUrl.trimEnd('/') + "/api/voice")
@@ -215,12 +219,16 @@ class WhisperVoiceInput(
             mime: String,
             contextBefore: String,
             style: String,
+            vocab: List<String> = emptyList(),
         ): String =
             JSONObject()
                 .put("audio", b64Audio)
                 .put("mime", mime)
                 .apply { if (contextBefore.isNotBlank()) put("context", contextBefore) }
                 .apply { if (style.isNotBlank()) put("style", style) }
+                // The user's own proper nouns: biases recognition, repairs homophones in the
+                // cleanup step, and survives the Traditional-variant pass. See VoiceVocabulary.
+                .apply { if (vocab.isNotEmpty()) put("vocab", JSONArray(vocab)) }
                 .toString()
 
         /** Extracts the cleaned `text` + raw transcript; an old backend without `raw` falls back

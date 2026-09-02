@@ -137,3 +137,11 @@
     後者不需要改 App。
 38. **預設 `VERBATIM` 而非 `SMART`**：`SMART` 會讓模型自己去贅字並格式化,跟 `REFINE_SYSTEM`
     的 (1)(2)(5) 重疊。A/B 階段先不重複清理;要評估「拿掉 Claude 那趟往返」時再切 `SMART`。
+
+39. **辨識詞表衍生自既有的自訂詞,不另外維護**：語音要「聽對專有名詞」需要一份詞表,
+    但使用者不該為此維護第二份清單。改為從 `AppConfig.customWords`(設定頁的自訂詞,
+    也吃 `seed_custom_words.txt`)取出「詞」欄位,隨每個請求送出(`VoiceVocabulary`)。
+    使用者為了打得出「黃士峯」而加的那一筆,同時就宣告了正確寫法。
+    刻意不含 `pinyin_shortcuts.txt`:那裡是然後/一下/為什麼這類一般詞,會稀釋偏置。
+    後端 `vocabularyFor()` 合併三個來源:請求帶來的 + `STT_VOCABULARY` 環境變數 + 側寫人名;
+    舊版 APK 不送 `vocab` 時自動退回後兩者。

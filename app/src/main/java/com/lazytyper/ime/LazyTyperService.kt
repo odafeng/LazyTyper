@@ -33,6 +33,7 @@ import com.lazytyper.ime.ui.theme.LazyTyperTheme
 import com.lazytyper.ime.voice.HttpTextRefiner
 import com.lazytyper.ime.voice.VoiceCommand
 import com.lazytyper.ime.voice.VoiceUiState
+import com.lazytyper.ime.voice.VoiceVocabulary
 import com.lazytyper.ime.voice.WhisperVoiceInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -242,7 +243,13 @@ class LazyTyperService :
         // Wake /api/voice now (and establish the pooled TLS connection) so both are hot by the
         // time the user stops talking and the latency-sensitive upload starts.
         whisperInput.warm()
-        whisperInput.start(contextBefore = contextBefore, style = appConfig.voiceStyle)
+        // Proper nouns derived from the custom words the user already maintains in Settings —
+        // no second list to keep in sync (see VoiceVocabulary).
+        whisperInput.start(
+            contextBefore = contextBefore,
+            style = appConfig.voiceStyle,
+            vocab = VoiceVocabulary.from(appConfig.customWords),
+        )
     }
 
     /**

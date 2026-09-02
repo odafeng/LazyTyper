@@ -42,9 +42,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // lists, so it has to be known up front rather than only at refine time.
   const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
   // Names to keep intact through the Traditional conversion (see lib/zh.ts).
-  const protect = vocabularyFor(style);
+  const protect = vocabularyFor(style, req.body?.vocab);
   try {
-    const raw = await transcribeAudio(Buffer.from(b64, "base64"), mime, style);
+    const raw = await transcribeAudio(Buffer.from(b64, "base64"), mime, protect);
     if (!raw.trim()) {
       res.status(200).json({ text: "", raw: "" });
       return;

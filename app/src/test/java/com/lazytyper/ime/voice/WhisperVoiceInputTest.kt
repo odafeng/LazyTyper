@@ -22,6 +22,25 @@ class WhisperVoiceInputTest {
         assertEquals("嗨嗨，", json.getString("context"))
         assertEquals("常用詞:好喔", json.getString("style"))
         assertFalse(json.has("transcribeOnly"))
+        assertFalse(json.has("vocab"))
+    }
+
+    @Test
+    fun `payload carries the user's proper nouns when there are any`() {
+        val json =
+            JSONObject(
+                WhisperVoiceInput.buildPayload(
+                    b64Audio = "QUJD",
+                    mime = "audio/mp4",
+                    contextBefore = "",
+                    style = "",
+                    vocab = listOf("黃士峯", "高榮"),
+                ),
+            )
+        val vocab = json.getJSONArray("vocab")
+        assertEquals(2, vocab.length())
+        assertEquals("黃士峯", vocab.getString(0))
+        assertEquals("高榮", vocab.getString(1))
     }
 
     @Test

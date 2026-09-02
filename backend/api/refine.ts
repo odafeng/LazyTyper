@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // A request-supplied profile wins; otherwise fall back to the server's.
   const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
   // Same list that biases recognition and guards the Traditional conversion (see lib/vocabulary.ts).
-  const vocab = vocabularyFor(style);
+  const vocab = vocabularyFor(style, req.body?.vocab);
   try {
     // Context (text already before the cursor) is reference only; safeRefine still compares the
     // model output against `text` alone, so an echoed-context answer is rejected and we fall back.
