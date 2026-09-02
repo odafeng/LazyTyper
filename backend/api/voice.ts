@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
 import { sttEngine, transcribeAudio } from "../lib/stt";
 import { vocabularyFor } from "../lib/vocabulary";
-import { PUNCTUATION_REMINDER, REFINE_SYSTEM, withContext, withStyle } from "../lib/prompts";
+import { PUNCTUATION_REMINDER, REFINE_SYSTEM, withContext, withStyle, withVocabulary } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
 import { toTraditional } from "../lib/zh";
 
@@ -66,7 +66,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         `context=${context.length}ch raw=${raw.length}ch`,
     );
     try {
-      const system = REFINE_SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
+      const system = REFINE_SYSTEM + withStyle(style) + withVocabulary(protect) + PUNCTUATION_REMINDER;
       const text = safeRefine(raw, await complete(system, withContext(raw, context)), protect);
       res.status(200).json({ text, raw });
     } catch (e) {

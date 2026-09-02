@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
-import { PUNCTUATION_REMINDER, REFINE_SYSTEM as SYSTEM, withContext, withStyle } from "../lib/prompts";
+import { PUNCTUATION_REMINDER, REFINE_SYSTEM as SYSTEM, withContext, withStyle, withVocabulary } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
 import { vocabularyFor } from "../lib/vocabulary";
 
@@ -29,12 +29,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // USER_STYLE env var (set once from an exported history, so personalisation needs no phone import).
   // A request-supplied profile wins; otherwise fall back to the server's.
   const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
+  // Same list that biases recognition and guards the Traditional conversion (see lib/vocabulary.ts).
+  const vocab = vocabularyFor(style);
   try {
     // Context (text already before the cursor) is reference only; safeRefine still compares the
     // model output against `text` alone, so an echoed-context answer is rejected and we fall back.
     // The user's style profile is appended to the SYSTEM prompt (reference, not instructions).
-    const system = SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
-    const out = safeRefine(text, await complete(system, withContext(text, context)), vocabularyFor(style));
+    const system = SYSTEM + withStyle(style) + withVocabulary(vocab) + PUNCTUATION_REMINDER;
+    const out = safeRefine(text, await complete(system, withContext(text, context)), vocab);
     res.status(200).json({ text: out });
   } catch (e) {
     res.status(500).json({ error: e instanceof Error ? e.message : "error" });

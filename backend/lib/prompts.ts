@@ -58,6 +58,29 @@ export function withStyle(profile: string): string {
 }
 
 /**
+ * The user's correct spellings, injected into the SYSTEM prompt so the REFINE step can repair them.
+ *
+ * The recogniser is deliberately VERBATIM: its job is sound -> text, and the cleanup gate is this
+ * model. But the gate can only fix a name it has been shown. Until now the only source was the
+ * style profile's 人名 line, which StyleProfile only emits when a surname-led token recurs in the
+ * corpus — so a user whose profile has no such line got no correction at all, and 黃世峰 sailed
+ * through looking like a plain mis-hearing. The vocabulary list (STT_VOCABULARY + profile names)
+ * now reaches all three stages: recognition bias, this correction, and the OpenCC variant guard.
+ */
+export function withVocabulary(terms: string[]): string {
+  if (!terms.length) return "";
+  return (
+    "\n\n【正確寫法對照表（人名／專名／術語）】\n" +
+    "以下是這位使用者用語中的正確寫法：" +
+    terms.join("、") +
+    "。\n" +
+    "逐字稿若出現它們的同音或近音誤字（例如『黃世峰』『黃士峰』應為『黃士峯』，" +
+    "『簡體』在醫療語境應為『檢體』），請主動更正成上面的寫法，逐字照抄、連異體字都不要改。\n" +
+    "但只在明顯是同一個詞聽錯時才更正：不要把不相干的字硬湊成這些詞，也不要無中生有地加入它們。"
+  );
+}
+
+/**
  * Appended LAST — after [withStyle] — so the punctuation rule is the final thing the model reads.
  *
  * Why this exists: the style profile's 例句 are cut by StyleProfile.exampleSentences, which SPLITS
