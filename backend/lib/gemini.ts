@@ -7,7 +7,11 @@
 //
 // The request shape below is taken from @google/genai's own type declarations
 // (GenerateContentConfig.audioTranscriptionConfig / AudioTranscriptionConfig), not from prose docs.
-const MODEL = process.env.GEMINI_STT_MODEL || "gemini-3-5-transcribe";
+// The id uses a DOT, not hyphens. ListModels confirms the reachable set is
+// `models/gemini-3.5-transcribe [generateContent,countTokens]` and
+// `models/gemini-3.5-transcribe-live [bidiGenerateContent]` — the -live one is WebSocket-only
+// and cannot be used from this request path.
+const MODEL = process.env.GEMINI_STT_MODEL || "gemini-3.5-transcribe";
 
 // VERBATIM (default) returns what was said and leaves the cleanup to the Claude refine step, so the
 // two engines stay comparable in an A/B. SMART makes the model itself drop fillers/repetitions and
