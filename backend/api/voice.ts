@@ -57,8 +57,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     // Sizes only, never the text itself: a style profile is what most often overrides the
     // punctuation rule, so knowing whether one was attached is half the diagnosis.
+    // vocab= is the count of names/jargon actually in play. It gates THREE things at once —
+    // Gemini's recognition bias, the refine prompt's name correction, and the OpenCC variant
+    // protection — so vocab=0 means all three are silently doing nothing, which looks exactly like
+    // "the model just heard it wrong". Count only; the terms themselves are the user's own words.
     console.log(
-      `[voice] stt=${sttEngine()} style=${style.length}ch context=${context.length}ch raw=${raw.length}ch`,
+      `[voice] stt=${sttEngine()} vocab=${protect.length} style=${style.length}ch ` +
+        `context=${context.length}ch raw=${raw.length}ch`,
     );
     try {
       const system = REFINE_SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
