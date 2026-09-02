@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authorized, complete } from "../lib/claude";
-import { transcribe } from "../lib/groq";
+import { sttEngine, transcribeAudio } from "../lib/stt";
 import { PUNCTUATION_REMINDER, REFINE_SYSTEM, withContext, withStyle } from "../lib/prompts";
 import { safeRefine } from "../lib/sanitize";
 import { toTraditional } from "../lib/zh";
@@ -36,8 +36,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(400).json({ error: "audio_required" });
     return;
   }
+  const context = (req.body?.context ?? "").toString();
+  // Read before transcribing: the Gemini engine biases recognition with the names this profile
+  // lists, so it has to be known up front rather than only at refine time.
+  const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
   try {
-    const raw = await transcribe(Buffer.from(b64, "base64"), mime);
+    const raw = await transcribeAudio(Buffer.from(b64, "base64"), mime, style);
     if (!raw.trim()) {
       res.status(200).json({ text: "", raw: "" });
       return;
@@ -48,11 +52,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.status(200).json({ text: raw, raw });
       return;
     }
-    const context = (req.body?.context ?? "").toString();
-    const style = (req.body?.style ?? "").toString() || (process.env.USER_STYLE ?? "");
     // Sizes only, never the text itself: a style profile is what most often overrides the
     // punctuation rule, so knowing whether one was attached is half the diagnosis.
-    console.log(`[voice] style=${style.length}ch context=${context.length}ch raw=${raw.length}ch`);
+    console.log(
+      `[voice] stt=${sttEngine()} style=${style.length}ch context=${context.length}ch raw=${raw.length}ch`,
+    );
     try {
       const system = REFINE_SYSTEM + withStyle(style) + PUNCTUATION_REMINDER;
       const text = safeRefine(raw, await complete(system, withContext(raw, context)));

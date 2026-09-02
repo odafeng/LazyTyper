@@ -1,0 +1,66 @@
+// Gemini 3.5 Transcribe (public preview since 2026-08-26) as an alternative STT engine.
+//
+// Why it is worth a try over Whisper: it takes a CUSTOM VOCABULARY (up to 1000 phrases) that biases
+// recognition toward names and jargon at the ASR stage, and it handles multi-language code-switching
+// with several BCP-47 hints at once — the two things this keyboard keeps getting wrong (人名、醫療
+// 術語、中英混講). Whisper on Groq can do neither: it takes one forced language or none.
+//
+// The request shape below is taken from @google/genai's own type declarations
+// (GenerateContentConfig.audioTranscriptionConfig / AudioTranscriptionConfig), not from prose docs.
+const MODEL = process.env.GEMINI_STT_MODEL || "gemini-3-5-transcribe";
+
+// VERBATIM (default) returns what was said and leaves the cleanup to the Claude refine step, so the
+// two engines stay comparable in an A/B. SMART makes the model itself drop fillers/repetitions and
+// apply formatting — that overlaps with REFINE_SYSTEM rules (1)(2)(5) and is the setting to try when
+// the goal is dropping the refine round trip entirely.
+const MODE = (process.env.GEMINI_STT_MODE || "VERBATIM").toUpperCase();
+
+// BCP-47 hints, comma-separated (e.g. "zh-TW,en-US"). Empty = automatic detection, which is the
+// default on purpose: forcing a single language is what breaks 中英混講 on the Whisper path, and
+// Gemini detects per utterance. Pin only to test whether hints beat auto for this user's speech.
+const LANGUAGES = (process.env.STT_LANGUAGES || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+/** The SDK accepts audio/m4a, not the audio/mp4 the app records with; everything else passes through. */
+function normalizeMime(mime: string): string {
+  if (mime.includes("mp4") || mime.includes("m4a")) return "audio/m4a";
+  if (mime.includes("webm")) return "audio/webm";
+  if (mime.includes("ogg")) return "audio/ogg";
+  return mime;
+}
+
+/**
+ * Transcribe raw audio bytes. [vocabulary] biases recognition toward those phrases (names, jargon);
+ * pass an empty array for none. Throws on a missing key or an API error, exactly like the Groq path,
+ * so /api/voice's existing fallback (return the raw transcript) still applies.
+ */
+export async function transcribe(audio: Buffer, mime: string, vocabulary: string[] = []): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY not set");
+
+  // Imported lazily so the Groq path pays nothing for this dependency at cold start — the warm-up
+  // ping exists precisely because cold starts are visible to the user.
+  const { GoogleGenAI, AudioTranscriptionConfigMode } = await import("@google/genai");
+  const ai = new GoogleGenAI({ apiKey });
+  const mode =
+    MODE === "SMART" ? AudioTranscriptionConfigMode.SMART : AudioTranscriptionConfigMode.VERBATIM;
+
+  const res = await ai.models.generateContent({
+    model: MODEL,
+    contents: [{ inlineData: { data: audio.toString("base64"), mimeType: normalizeMime(mime) } }],
+    config: {
+      audioTranscriptionConfig: {
+        mode,
+        ...(LANGUAGES.length ? { languageCodes: LANGUAGES } : {}),
+        ...(vocabulary.length ? { customVocabulary: vocabulary.slice(0, MAX_VOCABULARY) } : {}),
+      },
+    },
+  });
+  return (res.text || "").trim();
+}
+
+// Google's documented ceiling; they note smaller focused lists work better, so this is a hard cap,
+// not a target.
+const MAX_VOCABULARY = 1000;

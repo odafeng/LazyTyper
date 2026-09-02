@@ -122,3 +122,18 @@
     故所有模式（含注音／拼音）都改成開在「半形」；要全形按面板上的切換鍵一下即可（`PunctuationPanel`）。
 35. **英文鍵盤 `/` 長按出 `:`**：冒號在網址與時間很常用但排不進功能列，沿用 ，→？ 的長按模式
     （`LongPressKey`，右上角小字提示 `:`）。
+
+---
+
+## 8. 2026-09-02 迭代：STT 引擎可切換
+
+36. **STT 抽成 `lib/stt.ts`,用 `STT_ENGINE` 切換**：`groq`(預設,維持原行為) 或 `gemini`
+    (Gemini 3.5 Transcribe,2026-08-26 public preview)。純環境變數切換,不必出新 APK,
+    結果不好一個變數就退回去。
+37. **選 Gemini 3.5 Transcribe 的理由不是 WER,是 custom vocabulary biasing**：可帶最多
+    1000 個偏置詞,讓人名/醫療術語在「辨識階段」就聽對,而不是靠 Haiku 事後從同音字猜;
+    且支援多個 BCP-47 語言提示,不像 Whisper 只能二選一(決策見 `lib/groq.ts` 不釘 `zh`
+    的註解)。偏置詞來源:`STT_VOCABULARY` 環境變數 + 語氣側寫裡既有的「常出現的人名/專名」,
+    後者不需要改 App。
+38. **預設 `VERBATIM` 而非 `SMART`**：`SMART` 會讓模型自己去贅字並格式化,跟 `REFINE_SYSTEM`
+    的 (1)(2)(5) 重疊。A/B 階段先不重複清理;要評估「拿掉 Claude 那趟往返」時再切 `SMART`。

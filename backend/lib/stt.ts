@@ -1,0 +1,50 @@
+// Which speech-to-text engine /api/voice uses, and what vocabulary to bias it with.
+//
+// STT_ENGINE=groq (default, unchanged behaviour) | gemini. Kept as a server-side env var so the two
+// can be A/B'd on the real phone without shipping an APK, and so a bad result is one variable away
+// from being reverted.
+import { transcribe as groqTranscribe } from "./groq";
+
+export type SttEngine = "groq" | "gemini";
+
+export function sttEngine(): SttEngine {
+  return process.env.STT_ENGINE === "gemini" ? "gemini" : "groq";
+}
+
+/** Extra phrases to bias recognition toward, from STT_VOCABULARY (comma or newline separated). */
+function envVocabulary(): string[] {
+  return (process.env.STT_VOCABULARY || "")
+    .split(/[,\n、]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * The names the user's style profile already lists. StyleProfile.build writes them as
+ * `- 常出現的人名/專名（聽錯時請更正為這些寫法）：李明泓、黃士峯` — exactly the words the refine step
+ * is currently asked to REPAIR after the fact. Feeding them to the recogniser instead means it can
+ * get them right the first time, with no app change: the profile already rides along every request.
+ */
+function profileNames(style: string): string[] {
+  const line = style.split("\n").find((l) => l.startsWith("- 常出現的人名"));
+  if (!line) return [];
+  const after = line.slice(line.indexOf("：") + 1);
+  return after.split("、").map((s) => s.trim()).filter(Boolean);
+}
+
+/** Phrases for custom-vocabulary biasing, de-duplicated. Only the Gemini engine uses these. */
+export function vocabularyFor(style: string): string[] {
+  return [...new Set([...envVocabulary(), ...profileNames(style)])];
+}
+
+/**
+ * Transcribe with the configured engine. Both engines throw on failure, so /api/voice's fallback
+ * behaviour is identical either way.
+ */
+export async function transcribeAudio(audio: Buffer, mime: string, style: string): Promise<string> {
+  if (sttEngine() === "gemini") {
+    const { transcribe } = await import("./gemini");
+    return transcribe(audio, mime, vocabularyFor(style));
+  }
+  return groqTranscribe(audio, mime);
+}
